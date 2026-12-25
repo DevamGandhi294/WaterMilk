@@ -167,6 +167,43 @@ test('orders are accepted at once, repeated taps make one order, fee is charged 
   await call(c, 'POST', `/c/accounts/${id}/orders`, { ...body, key: randomUUID() }, 409);
 });
 
+test('need it tomorrow: yes and no, with and without a plan', async () => {
+  const { v, code } = await shop();
+  const { c, id } = await join(code);
+  at('2026-12-10T23:00');
+  const tomorrow = async () => (await call(c, 'GET', '/c/me')).accounts[0].tomorrow;
+  assert.deepEqual(await tomorrow(), { date: '2026-12-11', state: 'none', items: [] });
+  const body = () => ({ key: randomUUID(), immediate: false, tomorrow: true, items: [{ kind: 'jar_tap', qty: 2 }] });
+  const o = await call(c, 'POST', `/c/accounts/${id}/orders`, body());
+  assert.equal(o.date, '2026-12-11');
+  const other = await join(code, '9000000003');
+  await call(other.c, 'DELETE', `/c/orders/${o.id}`, undefined, 409);
+  await call(c, 'DELETE', `/c/orders/${o.id}`);
+  assert.equal((await call(v, 'GET', '/v/day?date=2026-12-11')).stops.length, 0);
+  // Early in the morning "tomorrow" is still the next day, not today's round.
+  at('2026-12-11T06:00');
+  const late = await call(c, 'POST', `/c/accounts/${id}/orders`, body());
+  assert.equal(late.date, '2026-12-12');
+  at('2026-12-12T09:00');
+  await call(c, 'DELETE', `/c/orders/${late.id}`, undefined, 409);
+  await call(c, 'PUT', `/c/accounts/${id}/plan`, { items: [plan('jar_plain')] });
+  assert.deepEqual(await tomorrow(), { date: '2026-12-13', state: 'coming', items: [{ kind: 'jar_plain', qty: 1 }] });
+  await call(c, 'POST', `/c/accounts/${id}/skip`, { date: '2026-12-13', on: true });
+  assert.equal((await tomorrow()).state, 'skipped');
+  await call(v, 'POST', '/v/holidays', { date: '2026-12-13', on: true });
+  assert.equal((await tomorrow()).state, 'holiday');
+  await call(c, 'POST', `/c/accounts/${id}/orders`, body(), 409);
+});
+
+test('the vendor sees the PIN code with the address', async () => {
+  const { v, code } = await shop();
+  const { c } = await join(code);
+  await call(c, 'PUT', '/c/me', { name: 'Ramesh', address: '12 Shanti Nagar', pincode: '380015' });
+  assert.equal((await call(c, 'GET', '/c/me')).pincode, '380015');
+  assert.equal((await call(v, 'GET', '/v/customers')).customers[0].address, '12 Shanti Nagar, 380015');
+  await call(c, 'PUT', '/c/me', { name: 'Ramesh', address: '12 Shanti Nagar', pincode: '012345' }, 400);
+});
+
 test('orders outside the area or while paused are refused', async () => {
   const { v, code } = await shop();
   const { c, id } = await join(code);
@@ -235,7 +272,7 @@ test('one vendor or customer can never reach another one', async () => {
 test('login: wrong codes run out, codes work once, too many requests are refused', async () => {
   const phone = '9000000009';
   await call(null, 'POST', '/auth/otp', { phone, role: 'customer' });
-  const code = codes.get(phone)!, wrong = code === '111111' ? '2222' : '111111';
+  const code = codes.get(phone)!, wrong = code === '111111' ? '222222' : '111111';
   const tries = await Promise.all(Array.from({ length: 8 }, () => app.inject({ method: 'POST', url: '/auth/verify', payload: { phone, role: 'customer', code: wrong } })));
   assert.equal(tries.filter((t) => t.json().code === 'code_wrong').length, 5);
   assert.equal((await call(null, 'POST', '/auth/verify', { phone, role: 'customer', code }, 400)).code, 'code_expired');

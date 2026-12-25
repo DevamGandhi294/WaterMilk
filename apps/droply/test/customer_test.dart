@@ -15,7 +15,7 @@ const vendor = {
 
 void main() {
   testWidgets('a scanned link asks to join before login, then the plan is saved', (t) async {
-    t.view.physicalSize = const Size(390, 844);
+    t.view.physicalSize = const Size(390, 1200);
     t.view.devicePixelRatio = 1;
     addTearDown(t.view.reset);
     SharedPreferences.setMockInitialValues({});
@@ -38,9 +38,9 @@ void main() {
           answer = {'from': '2026-12-26'};
         case 'GET /c/me':
           answer = {
-            'name': named ? 'Asha' : null, 'phone': '9876500002', 'address': named ? '12 Shanti Nagar' : null, 'lat': null, 'lng': null, 'date': '2026-12-25',
+            'name': named ? 'Asha' : null, 'phone': '9876500002', 'address': named ? '12 Shanti Nagar' : null, 'pincode': null, 'lat': null, 'lng': null, 'date': '2026-12-25',
             'accounts': [
-              {'id': 7, 'status': 'active', 'balance': 20000, 'next': '2026-12-26', 'today': null, 'vendor': {...vendor, 'phone': '9876500001'}, 'plan': plan?['items'] ?? [], 'orders': []},
+              {'id': 7, 'status': 'active', 'balance': 20000, 'next': '2026-12-26', 'today': null, 'tomorrow': {'date': '2026-12-26', 'state': plan == null ? 'none' : 'coming', 'items': [if (plan != null) {'kind': 'jar_tap', 'qty': 1}]}, 'vendor': {...vendor, 'phone': '9876500001'}, 'plan': plan?['items'] ?? [], 'orders': []},
             ],
           };
       }
@@ -58,7 +58,8 @@ void main() {
     await t.tap(find.text('Continue'));
     await t.pumpAndSettle();
     await t.enterText(find.byType(TextField).first, 'Asha');
-    await t.enterText(find.byType(TextField).last, '12 Shanti Nagar');
+    await t.enterText(find.byType(TextField).at(1), '12 Shanti Nagar');
+    await t.enterText(find.byType(TextField).last, '380015');
     await t.tap(find.text('Save'));
     await t.pumpAndSettle();
     await t.tap(find.byTooltip('More Jar with tap'));
@@ -68,5 +69,8 @@ void main() {
     expect(plan, {'items': [{'kind': 'jar_tap', 'qty': 1, 'freq': 'daily', 'weekdays': 0}]});
     expect(find.text('Coming tomorrow'), findsOneWidget);
     expect(find.text('₹200'), findsNWidgets(2));
+    expect(find.text('Need it tomorrow?'), findsOneWidget);
+    expect(find.text('Coming: 1 jar with tap'), findsOneWidget);
+    expect(find.text('Order'), findsOneWidget);
   });
 }

@@ -21,7 +21,7 @@ export function vendorRoutes(ctx: Ctx) {
     const today = () => indiaTime(now()).date;
     const myAccount = async (q: Queryable, id: number, vendorId: number) => {
       const { rows } = await q.query(
-        `SELECT a.*, c.name, c.address, c.phone, c.lat, c.lng FROM accounts a JOIN customers c ON c.id = a.customer_id WHERE a.id = $1 AND a.vendor_id = $2`, [id, vendorId]);
+        `SELECT a.*, c.name, nullif(concat_ws(', ', c.address, c.pincode), '') AS address, c.phone, c.lat, c.lng FROM accounts a JOIN customers c ON c.id = a.customer_id WHERE a.id = $1 AND a.vendor_id = $2`, [id, vendorId]);
       if (!rows[0]) throw new Refuse(404, 'not_found');
       return rows[0];
     };
@@ -128,7 +128,7 @@ export function vendorRoutes(ctx: Ctx) {
 
     r.get('/orders', async (req) => {
       const { rows } = await pool.query(
-        `SELECT o.id, o.account_id AS "accountId", o.date, o.immediate, o.due_by AS "dueBy", o.fee, o.items, o.status, o.created_at AS "createdAt", c.name, c.address, c.phone, c.lat, c.lng
+        `SELECT o.id, o.account_id AS "accountId", o.date, o.immediate, o.due_by AS "dueBy", o.fee, o.items, o.status, o.created_at AS "createdAt", c.name, nullif(concat_ws(', ', c.address, c.pincode), '') AS address, c.phone, c.lat, c.lng
          FROM orders o JOIN accounts a ON a.id = o.account_id JOIN customers c ON c.id = a.customer_id
          WHERE a.vendor_id = $1 AND (o.status = 'open' OR o.date >= $2) ORDER BY (o.status = 'open') DESC, o.id DESC`, [req.userId, today()]);
       return { orders: rows };
@@ -145,7 +145,7 @@ export function vendorRoutes(ctx: Ctx) {
 
     r.get('/customers', async (req) => {
       const { rows } = await pool.query(
-        `SELECT a.id, a.status, a.managed_by_vendor AS "noPhone", c.name, c.address, c.phone, a.created_at AS "joinedAt"
+        `SELECT a.id, a.status, a.managed_by_vendor AS "noPhone", c.name, nullif(concat_ws(', ', c.address, c.pincode), '') AS address, c.phone, a.created_at AS "joinedAt"
          FROM accounts a JOIN customers c ON c.id = a.customer_id WHERE a.vendor_id = $1 ORDER BY a.status, a.id DESC`, [req.userId]);
       const ids = rows.map((a) => a.id);
       const [plans, owed] = [await plansOf(pool, ids), await balances(pool, ids)];

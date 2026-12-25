@@ -11,29 +11,21 @@ class AddressPage extends StatefulWidget {
 }
 
 class _AddressPageState extends State<AddressPage> {
-  late final name = TextEditingController(text: widget.me.name), address = TextEditingController(text: widget.me.address);
-  late double? lat = widget.me.lat, lng = widget.me.lng;
+  late final name = TextEditingController(text: widget.me.name), address = TextEditingController(text: widget.me.address), pin = TextEditingController(text: widget.me.pincode);
+  late Place? place = switch ((widget.me.lat, widget.me.lng)) {(final lat?, final lng?) => (lat: lat, lng: lng), _ => null};
 
   @override
   void dispose() {
     name.dispose();
     address.dispose();
+    pin.dispose();
     super.dispose();
-  }
-
-  Future<void> locate() async {
-    final at = await whereAmI();
-    if (!mounted) return;
-    if (at == null) return say(context, 'Location is not allowed. You can still save the address.');
-    setState(() {
-      lat = at.lat;
-      lng = at.lng;
-    });
   }
 
   Future<void> save() async {
     if (name.text.trim().isEmpty || address.text.trim().isEmpty) return say(context, 'Fill in your name and address.');
-    await widget.api.put('/c/me', {'name': name.text.trim(), 'address': address.text.trim(), 'lat': lat, 'lng': lng});
+    if (!RegExp(r'^[1-9]\d{5}$').hasMatch(pin.text.trim())) return say(context, 'Enter your 6-digit PIN code.');
+    await widget.api.put('/c/me', {'name': name.text.trim(), 'address': address.text.trim(), 'pincode': pin.text.trim(), 'lat': place?.lat, 'lng': place?.lng});
     if (mounted) widget.onSaved(context);
   }
 
@@ -44,8 +36,8 @@ class _AddressPageState extends State<AddressPage> {
       Text('Where should it come?', style: heading(28)),
       Field('Name', name, hint: 'Your name', caps: TextCapitalization.words, maxLength: 80),
       Field('House and street', address, hint: 'For example 12 Shanti Nagar', caps: TextCapitalization.words, maxLength: 200),
-      ActionButton(lat == null ? 'Use my location' : 'Location added', locate, look: Look.soft, icon: lat == null ? Icons.place_outlined : Icons.check),
-      Text('Press this when you are at home. It helps the vendor find you.', style: body(15, color: muted)),
+      Field('PIN code', pin, hint: 'For example 380015', keyboard: TextInputType.number, maxLength: 6, autofill: const [AutofillHints.postalCode]),
+      PlacePicker(button: 'Use my location', place: place, onChanged: (p) => setState(() => place = p)),
       ActionButton('Save', save),
     ]),
   );

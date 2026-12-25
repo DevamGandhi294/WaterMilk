@@ -51,7 +51,7 @@ export function customerRoutes(ctx: Ctx) {
     const vendorById = async (q: Queryable, id: number) => (await q.query(`SELECT ${VENDOR}, phone FROM vendors WHERE id = $1`, [id])).rows[0]!;
 
     r.get('/me', async (req) => {
-      const me = (await pool.query('SELECT name, phone, address, lat, lng FROM customers WHERE id = $1', [req.userId])).rows[0]!;
+      const me = (await pool.query('SELECT name, phone, address, pincode, lat, lng FROM customers WHERE id = $1', [req.userId])).rows[0]!;
       const accounts = (await pool.query('SELECT * FROM accounts WHERE customer_id = $1 ORDER BY id', [req.userId])).rows;
       const ids = accounts.map((a) => a.id);
       const [plans, owed] = [await plansOf(pool, ids), await balances(pool, ids)];
@@ -62,16 +62,19 @@ export function customerRoutes(ctx: Ctx) {
       for (const a of accounts) {
         const v = await vendorById(pool, a.vendor_id);
         const mine = plans.get(a.id) ?? [];
-        const off = new Set((await pool.query(
-          `SELECT date FROM skips WHERE account_id = $1 AND date >= $3 UNION SELECT date FROM holidays WHERE vendor_id = $2 AND date >= $3`, [a.id, a.vendor_id, date])).rows.map((x) => x.date));
+        const skips = new Set((await pool.query('SELECT date FROM skips WHERE account_id = $1 AND date >= $2', [a.id, date])).rows.map((x) => x.date));
+        const holidays = new Set((await pool.query('SELECT date FROM holidays WHERE vendor_id = $1 AND date >= $2', [a.vendor_id, date])).rows.map((x) => x.date));
         const marked = (await pool.query('SELECT status FROM deliveries WHERE account_id = $1 AND date = $2 AND order_id IS NULL LIMIT 1', [a.id, date])).rows[0];
         let next: string | null = null;
         for (let i = marked ? 1 : 0; i < 60 && !next && a.status === 'active'; i++) {
           const d = addDays(date, i);
-          if (!off.has(d) && mine.some((p) => isPlanned(p, d))) next = d;
+          if (!skips.has(d) && !holidays.has(d) && mine.some((p) => isPlanned(p, d))) next = d;
         }
+        const tomorrow = addDays(date, 1);
+        const planned = mine.filter((p) => isPlanned(p, tomorrow)).map(({ kind, qty }) => ({ kind, qty }));
         out.push({
           id: a.id, status: a.status, balance: owed.get(a.id) ?? 0, plan: a.status === 'active' ? currentPlan(mine, date) : [], next, today: marked?.status ?? null,
+          tomorrow: { date: tomorrow, state: holidays.has(tomorrow) ? 'holiday' : !planned.length ? 'none' : skips.has(tomorrow) ? 'skipped' : 'coming', items: planned },
           vendor: { ...(await vendorCard(pool, v, now())), phone: v.phone, upiId: v.upi_id },
           orders: orders.filter((o) => o.account_id === a.id).map((o) => ({ id: o.id, date: o.date, immediate: o.immediate, dueBy: o.due_by, fee: o.fee, items: o.items, status: o.status })),
         });
@@ -80,8 +83,8 @@ export function customerRoutes(ctx: Ctx) {
     });
 
     r.put('/me', async (req) => {
-      const b = parse(z.object({ name: Text(80), address: Text(200), lat: Lat.nullable().default(null), lng: Lng.nullable().default(null) }), req.body);
-      await pool.query('UPDATE customers SET name = $2, address = $3, lat = $4, lng = $5 WHERE id = $1', [req.userId, b.name, b.address, b.lat, b.lng]);
+      const b = parse(z.object({ name: Text(80), address: Text(200), pincode: z.string().regex(/^[1-9]\d{5}$/).nullable().default(null), lat: Lat.nullable().default(null), lng: Lng.nullable().default(null) }), req.body);
+      await pool.query('UPDATE customers SET name = $2, address = $3, lat = $4, lng = $5, pincode = $6 WHERE id = $1', [req.userId, b.name, b.address, b.lat, b.lng, b.pincode]);
       return { ok: true };
     });
 
@@ -139,7 +142,7 @@ export function customerRoutes(ctx: Ctx) {
 
     r.post('/accounts/:id/orders', async (req) => {
       const b = parse(z.object({
-        key: z.uuid(), immediate: z.boolean(),
+        key: z.uuid(), immediate: z.boolean(), tomorrow: z.boolean().default(false),
         items: z.array(z.object({ kind: KindIn, qty: z.int().min(1).max(200) })).min(1).max(3),
       }), req.body);
       if (new Set(b.items.map((i) => i.kind)).size !== b.items.length) throw new Refuse(400, 'bad_input', 'a product appears twice');
@@ -157,9 +160,9 @@ export function customerRoutes(ctx: Ctx) {
         if (!p) throw new Refuse(400, 'not_sold');
         return { ...i, price: p };
       });
-      let date = b.immediate ? t.date : firstOpenDate(now(), v.cutoff);
+      let date = b.immediate ? t.date : b.tomorrow ? addDays(t.date, 1) : firstOpenDate(now(), v.cutoff);
       const closed = new Set((await pool.query('SELECT date FROM holidays WHERE vendor_id = $1 AND date >= $2', [v.id, t.date])).rows.map((x) => x.date));
-      if (b.immediate && closed.has(date)) throw new Refuse(409, 'vendor_holiday');
+      if ((b.immediate || b.tomorrow) && closed.has(date)) throw new Refuse(409, 'vendor_holiday');
       while (closed.has(date)) date = addDays(date, 1);
       const fee = b.immediate ? v.immediate_fee : 0;
       const dueBy = b.immediate ? new Date(now().getTime() + 3_600_000) : null;
@@ -171,6 +174,18 @@ export function customerRoutes(ctx: Ctx) {
       if (ins.rowCount && v.phone) await messenger.notify(v.phone, `New order from ${me.name}, ${me.address}`).catch((e) => req.log.error(e));
       const total = (o.items as { kind: Kind; qty: number; price: number }[]).reduce((s, i) => s + amountOf(i.kind, i.qty, i.price), o.fee as number);
       return { id: o.id, date: o.date, dueBy: o.due_by, total };
+    });
+
+    // "Not needed" takes a normal order back, as long as the vendor has not started that day.
+    r.delete('/orders/:id', async (req) => {
+      const { rows } = await pool.query(
+        `SELECT o.id, o.date, v.cutoff FROM orders o JOIN accounts a ON a.id = o.account_id JOIN vendors v ON v.id = a.vendor_id
+         WHERE o.id = $1 AND a.customer_id = $2 AND o.status = 'open' AND NOT o.immediate`, [idParam(req), req.userId]);
+      if (!rows[0]) throw new Refuse(409, 'order_closed');
+      if (rows[0].date < firstOpenDate(now(), rows[0].cutoff)) throw new Refuse(409, 'too_late');
+      const gone = await pool.query(`DELETE FROM orders WHERE id = $1 AND status = 'open'`, [rows[0].id]);
+      if (!gone.rowCount) throw new Refuse(409, 'order_closed');
+      return { ok: true };
     });
 
     // The customer says they paid. It lowers the balance only after the vendor confirms the money arrived.
@@ -199,7 +214,7 @@ export function customerRoutes(ctx: Ctx) {
         await q.query(`UPDATE accounts SET status = 'stopped' WHERE customer_id = $1`, [req.userId]);
         await q.query(`DELETE FROM otps WHERE phone = (SELECT phone FROM customers WHERE id = $1)`, [req.userId]);
         // Vendors keep the amounts for their own books, without who it was.
-        await q.query(`UPDATE customers SET phone = NULL, name = 'Deleted customer', address = NULL, lat = NULL, lng = NULL, deleted_at = $2 WHERE id = $1`, [req.userId, now()]);
+        await q.query(`UPDATE customers SET phone = NULL, name = 'Deleted customer', address = NULL, pincode = NULL, lat = NULL, lng = NULL, deleted_at = $2 WHERE id = $1`, [req.userId, now()]);
         await q.query(`DELETE FROM sessions WHERE role = 'customer' AND user_id = $1`, [req.userId]);
       });
       return { ok: true };

@@ -12,7 +12,7 @@ class VendorGate extends StatelessWidget {
   Widget build(BuildContext context) => Material(
     child: Loader<Shop>(
       load: () async => Shop(await api.get('/v/me')),
-      builder: (_, shop, reload) => shop.code.isEmpty ? RegisterPage(api: api, onDone: reload) : VendorShell(api: api, shop: shop),
+      builder: (_, shop, reload) => shop.code.isEmpty ? RegisterPage(api: api, onDone: reload) : VendorShell(api: api, shop: shop, onShopChanged: reload),
     ),
   );
 }

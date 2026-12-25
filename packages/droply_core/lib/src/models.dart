@@ -59,6 +59,13 @@ extension type OrderView(Json j) {
   int get total => items.fold(fee, (s, i) => s + (i.kind == 'milk' ? i.qty * (i.j['price'] as int) ~/ 2 : i.qty * (i.j['price'] as int)));
 }
 
+/// What happens tomorrow: coming, skipped, holiday, or none when nothing is planned.
+extension type Tomorrow(Json j) {
+  String get date => j['date'] as String;
+  String get state => j['state'] as String;
+  List<Item> get items => _list(j['items']).map(Item.new).toList();
+}
+
 extension type Account(Json j) {
   int get id => j['id'] as int;
   bool get active => j['status'] == 'active';
@@ -66,6 +73,7 @@ extension type Account(Json j) {
   String? get next => j['next'] as String?;
   String? get today => j['today'] as String?;
   VendorCard get vendor => VendorCard(j['vendor'] as Json);
+  Tomorrow get tomorrow => Tomorrow(j['tomorrow'] as Json);
   List<PlanLine> get plan => _list(j['plan']).map(PlanLine.new).toList();
   List<OrderView> get orders => _list(j['orders']).map(OrderView.new).toList();
 }
@@ -73,11 +81,15 @@ extension type Account(Json j) {
 extension type Me(Json j) {
   String? get name => j['name'] as String?;
   String? get address => j['address'] as String?;
+  String? get pincode => j['pincode'] as String?;
   double? get lat => (j['lat'] as num?)?.toDouble();
   double? get lng => (j['lng'] as num?)?.toDouble();
   String get date => j['date'] as String;
   List<Account> get accounts => _list(j['accounts']).map(Account.new).toList();
   List<Account> get active => accounts.where((a) => a.active).toList();
+
+  /// Vendors that can bring something within the hour right now.
+  List<Account> get quick => active.where((a) => a.vendor.immediateOn && !a.vendor.paused).toList();
 }
 
 extension type HisabItem(Json j) implements Item {

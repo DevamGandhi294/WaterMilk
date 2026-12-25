@@ -48,8 +48,10 @@ class _DroplyAppState extends State<DroplyApp> {
 
   Widget _start() {
     if (widget.code != null) return JoinPage(api: widget.customer, code: widget.code);
-    final known = widget.role == 'vendor' ? widget.vendor.loggedIn : widget.role == 'customer' && widget.customer.loggedIn;
-    return known ? _page(widget.role!) : const ChoosePage();
+    // Someone who joined from a QR link never chose a role, so whoever is logged in counts too.
+    final loggedIn = [if (widget.customer.loggedIn) 'customer', if (widget.vendor.loggedIn) 'vendor'];
+    if (loggedIn.isEmpty) return const ChoosePage();
+    return _page(loggedIn.contains(widget.role) ? widget.role! : loggedIn.first);
   }
 
   Future<void> _open(String role) async {

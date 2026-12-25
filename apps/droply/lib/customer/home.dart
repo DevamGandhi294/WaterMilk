@@ -5,6 +5,7 @@ import 'order.dart';
 import 'my_hisab.dart';
 import 'profile.dart';
 import 'services.dart';
+import 'tomorrow.dart';
 
 class HomeShell extends StatefulWidget {
   const HomeShell({super.key, required this.api, this.tab = 0});
@@ -28,37 +29,44 @@ class HomeShellState extends State<HomeShell> {
   Future<void> reload() async => loader.currentState?.reload();
 
   @override
-  Widget build(BuildContext context) => Scaffold(
-    backgroundColor: page,
-    body: SafeArea(
-      bottom: false, top: tab != 0,
-      child: Loader<Me>(
-        key: loader,
-        load: () async => Me(await widget.api.get('/c/me')),
-        builder: (context, me, _) {
-          if (me.accounts.isEmpty && tab != 3) return _NoVendor(api: widget.api);
-          final shown = me.accounts.where((a) => a.id == accountId).firstOrNull ?? me.active.firstOrNull ?? me.accounts.firstOrNull;
-          return switch (tab) {
-            0 => _Home(shell: this, me: me),
-            1 => MyHisab(key: ValueKey(shown!.id), shell: this, me: me, account: shown),
-            2 => OrderTab(key: ValueKey(shown!.id), shell: this, me: me, account: shown),
-            _ => ServicesTab(shell: this, me: me),
-          };
-        },
-      ),
-    ),
-    bottomNavigationBar: NavigationBar(
-      selectedIndex: tab,
-      onDestinationSelected: (i) {
-        show(i);
-        reload();
+  Widget build(BuildContext context) => Material(
+    color: page,
+    child: Loader<Me>(
+      key: loader,
+      load: () async => Me(await widget.api.get('/c/me')),
+      builder: (context, me, _) {
+        // The order page is for "now", so it is there only while a vendor delivers within the hour.
+        final canOrder = me.quick.isNotEmpty;
+        final tabs = [0, 1, if (canOrder) 2, 3], now = tabs.contains(tab) ? tab : 0;
+        final from = now == 2 ? me.quick : me.accounts;
+        final shown = from.where((a) => a.id == accountId).firstOrNull ?? from.where((a) => a.active).firstOrNull ?? from.firstOrNull;
+        return Scaffold(
+          backgroundColor: page,
+          body: SafeArea(
+            bottom: false, top: now != 0,
+            child: switch (now) {
+              3 => ServicesTab(shell: this, me: me),
+              _ when me.accounts.isEmpty => _NoVendor(api: widget.api),
+              0 => _Home(shell: this, me: me, canOrder: canOrder),
+              1 => MyHisab(key: ValueKey(shown!.id), shell: this, me: me, account: shown),
+              _ => OrderTab(key: ValueKey(shown!.id), shell: this, me: me, account: shown),
+            },
+          ),
+          bottomNavigationBar: NavigationBar(
+            selectedIndex: tabs.indexOf(now),
+            onDestinationSelected: (i) {
+              show(tabs[i]);
+              reload();
+            },
+            destinations: [
+              const NavigationDestination(icon: Icon(Icons.home_outlined), selectedIcon: Icon(Icons.home), label: 'Home'),
+              const NavigationDestination(icon: Icon(Icons.calendar_month_outlined), selectedIcon: Icon(Icons.calendar_month), label: 'Hisab'),
+              if (canOrder) const NavigationDestination(icon: Icon(Icons.shopping_bag_outlined), selectedIcon: Icon(Icons.shopping_bag), label: 'Order'),
+              const NavigationDestination(icon: Icon(Icons.storefront_outlined), selectedIcon: Icon(Icons.storefront), label: 'Vendors'),
+            ],
+          ),
+        );
       },
-      destinations: const [
-        NavigationDestination(icon: Icon(Icons.home_outlined), selectedIcon: Icon(Icons.home), label: 'Home'),
-        NavigationDestination(icon: Icon(Icons.calendar_month_outlined), selectedIcon: Icon(Icons.calendar_month), label: 'Hisab'),
-        NavigationDestination(icon: Icon(Icons.shopping_bag_outlined), selectedIcon: Icon(Icons.shopping_bag), label: 'Order'),
-        NavigationDestination(icon: Icon(Icons.storefront_outlined), selectedIcon: Icon(Icons.storefront), label: 'Vendors'),
-      ],
     ),
   );
 }
@@ -91,8 +99,9 @@ class AccountPicker extends StatelessWidget {
 }
 
 class _Home extends StatelessWidget {
-  const _Home({required this.shell, required this.me});
+  const _Home({required this.shell, required this.me, required this.canOrder});
   final HomeShellState shell;
+  final bool canOrder;
   final Me me;
 
   @override
@@ -131,8 +140,9 @@ class _Home extends StatelessWidget {
       ),
       Expanded(
         child: PageBody(padding: 16, children: [
+          for (final a in me.active) TomorrowPanel(key: ValueKey(a.id), api: shell.widget.api, a: a, many: me.active.length > 1, onChanged: shell.reload),
           for (final a in me.accounts) _VendorPanel(shell: shell, me: me, a: a),
-          if (me.active.isNotEmpty) ActionButton('Order now', () async => shell.show(2), icon: Icons.shopping_bag_outlined),
+          if (canOrder) ActionButton('Order now, in 60 minutes', () async => shell.show(2), icon: Icons.shopping_bag_outlined),
           ActionButton('Other vendors', () async => shell.show(3), look: Look.line, icon: Icons.storefront_outlined),
         ]),
       ),

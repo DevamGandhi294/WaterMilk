@@ -19,7 +19,7 @@ class ApiError implements Exception {
     'slow_down' => 'Too many tries. Wait one minute.',
     'vendor_not_found' => 'No vendor has this code. Check it and try again.',
     'vendor_paused' => 'This vendor is not taking new orders right now.',
-    'vendor_holiday' => 'This vendor is on holiday today.',
+    'vendor_holiday' => 'This vendor is on holiday that day.',
     'vendor_stopped' => 'You have stopped this vendor. Join again to order.',
     'outside_area' => 'This vendor does not deliver to your address.',
     'address_needed' => 'Add your address first.',

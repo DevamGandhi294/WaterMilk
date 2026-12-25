@@ -15,6 +15,7 @@ class PlanPage extends StatefulWidget {
 
 class _PlanPageState extends State<PlanPage> {
   final lines = <String, PlanLine>{};
+  late bool sometimes = !widget.first && widget.account.plan.isEmpty;
   Prices get prices => widget.account.vendor.prices;
 
   @override
@@ -26,10 +27,12 @@ class _PlanPageState extends State<PlanPage> {
   }
 
   Future<void> save() async {
-    if (lines.values.any((l) => l.freq == 'weekdays' && l.weekdays == 0)) return say(context, 'Tap at least one day.');
-    final from = (await widget.api.put('/c/accounts/${widget.account.id}/plan', {'items': lines.values.toList()}))['from'] as String;
+    final items = sometimes ? const <PlanLine>[] : lines.values.toList();
+    if (!sometimes && items.isEmpty) return say(context, 'Choose what you need, or press "Not sure".');
+    if (items.any((l) => l.freq == 'weekdays' && l.weekdays == 0)) return say(context, 'Tap at least one day.');
+    final from = (await widget.api.put('/c/accounts/${widget.account.id}/plan', {'items': items}))['from'] as String;
     if (!mounted) return;
-    say(context, lines.isEmpty ? 'Saved. Order whenever you need.' : 'Saved. It starts from ${dayText(from)}.');
+    say(context, items.isEmpty ? 'Saved. Order whenever you need.' : 'Saved. It starts from ${dayText(from)}.');
     if (widget.first) {
       Navigator.pushAndRemoveUntil(context, MaterialPageRoute(builder: (_) => HomeShell(api: widget.api)), (_) => false);
     } else {
@@ -41,11 +44,21 @@ class _PlanPageState extends State<PlanPage> {
   Widget build(BuildContext context) => Scaffold(
     appBar: AppBar(title: Text(widget.account.vendor.name)),
     body: PageBody(children: [
-      Text('What should come, and when?', style: heading(25)),
-      for (final kind in prices.kinds)
-        PlanCard(kind: kind, price: prices[kind]!, line: lines[kind], onChanged: (l) => setState(() => l == null ? lines.remove(kind) : lines[kind] = l)),
-      if (lines.isEmpty) Text('Nothing chosen: nothing comes by itself, and you order when you need.', style: body(16, color: muted)),
-      ActionButton(lines.isEmpty ? 'Only when I order' : 'Save', save),
+      Text('How do you take it?', style: heading(25)),
+      IntrinsicHeight(
+        child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, spacing: 10, children: [
+          Expanded(child: Choice.text('Regular', sub: 'Comes by itself on your days', on: !sometimes, onTap: () => setState(() => sometimes = false))),
+          Expanded(child: Choice.text('Not sure', sub: 'I\'ll order when I need', on: sometimes, onTap: () => setState(() => sometimes = true))),
+        ]),
+      ),
+      if (!sometimes) Text('What should come, and when?', style: heading(21)),
+      if (!sometimes)
+        for (final kind in prices.kinds)
+          PlanCard(kind: kind, price: prices[kind]!, line: lines[kind], onChanged: (l) => setState(() => l == null ? lines.remove(kind) : lines[kind] = l)),
+      Text(
+        sometimes ? 'Nothing comes by itself. When you need water or milk, open Home and press Yes for tomorrow.' : 'Need extra one day? Just ask on Home. You don\'t change this page.',
+        style: body(16, color: muted)),
+      ActionButton('Save', save),
     ]),
   );
 }

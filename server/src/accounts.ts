@@ -134,7 +134,7 @@ export async function hisab(q: Queryable, account: Row, month: string, today: st
 /** Everything a vendor delivers on one date, one entry per house, plus one per extra order. */
 export async function dayList(q: Queryable, vendorId: number, date: string) {
   const [accounts, skips, closed, orders, given, back] = await Promise.all([
-    q.query(`SELECT a.id, a.status, a.vendor_id, c.name, c.address, c.phone, c.lat, c.lng FROM accounts a JOIN customers c ON c.id = a.customer_id
+    q.query(`SELECT a.id, a.status, a.vendor_id, c.name, nullif(concat_ws(', ', c.address, c.pincode), '') AS address, c.phone, c.lat, c.lng FROM accounts a JOIN customers c ON c.id = a.customer_id
              WHERE a.vendor_id = $1 ORDER BY a.id`, [vendorId]),
     q.query('SELECT s.account_id FROM skips s JOIN accounts a ON a.id = s.account_id WHERE a.vendor_id = $1 AND s.date = $2', [vendorId, date]),
     q.query('SELECT 1 FROM holidays WHERE vendor_id = $1 AND date = $2', [vendorId, date]),

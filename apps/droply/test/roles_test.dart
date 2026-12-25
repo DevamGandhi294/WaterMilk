@@ -18,4 +18,14 @@ void main() {
     expect(find.text('Join your vendor'), findsOneWidget);
     expect((await SharedPreferences.getInstance()).getString('role'), 'customer');
   });
+
+  testWidgets('a customer who joined from a QR link comes back to their pages', (t) async {
+    SharedPreferences.setMockInitialValues({'token_customer': 't'});
+    final customer = Api('customer');
+    await customer.load();
+    await t.pumpWidget(DroplyApp(customer: customer, vendor: Api('vendor')));
+    await t.pump();
+    expect(find.text('Who are you?'), findsNothing);
+    await t.pumpAndSettle();
+  });
 }

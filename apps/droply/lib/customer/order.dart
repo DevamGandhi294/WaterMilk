@@ -1,6 +1,7 @@
 import 'package:droply_core/droply_core.dart';
 
 import 'home.dart';
+import 'tomorrow.dart';
 
 class OrderTab extends StatefulWidget {
   const OrderTab({super.key, required this.shell, required this.me, required this.account});
@@ -56,7 +57,7 @@ class _OrderTabState extends State<OrderTab> {
         }), look: Look.line),
       ]);
     }
-    final a = widget.account, others = widget.me.active;
+    final a = widget.account, others = widget.me.quick;
     return PageBody(padding: 16, children: [
       Text('Order now', style: heading(26)),
       if (others.length > 1) AccountPicker(accounts: others, selected: a.id, onPick: (id) => widget.shell.show(2, id)) else Text(v.name, style: body(17, color: muted)),
@@ -66,18 +67,7 @@ class _OrderTabState extends State<OrderTab> {
         Panel(color: orangeTint, border: false, child: Text('${v.name} is not taking new orders right now.', style: body(17, weight: FontWeight.w600, color: orange)))
       else ...[
         for (final kind in v.prices.kinds)
-          Row(children: [
-            ProductPicture(kind, size: 72),
-            const SizedBox(width: 10),
-            Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(productName(kind), style: body(18, weight: FontWeight.w700)),
-              Text('${rupees(v.prices[kind]!)}${kind == 'milk' ? ' a litre' : ''}', style: body(16, color: muted)),
-            ])),
-            CountPicker(
-              what: productName(kind), value: cart[kind] ?? 0, text: cart[kind] == null ? '0' : quantity(kind, cart[kind]!),
-              onChanged: (n) => change(() => n == 0 ? cart.remove(kind) : cart[kind] = n),
-            ),
-          ]),
+          ProductCount(kind: kind, price: v.prices[kind]!, qty: cart[kind] ?? 0, onChanged: (n) => change(() => n == 0 ? cart.remove(kind) : cart[kind] = n)),
         if (v.immediateOn) ...[
           Text('When?', style: heading(24)),
           Row(spacing: 10, children: [
