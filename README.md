@@ -18,9 +18,10 @@ First time:
 git clone https://github.com/DevamGandhi294/WaterMilk.git droply && cd droply
 cp .env.example .env
 sed -i "s/^DB_PASSWORD=.*/DB_PASSWORD=$(openssl rand -hex 24)/; s/^TEST_OTP=.*/TEST_OTP=$(shuf -i 1000-9999 -n 1)/" .env
+P=$(for p in $(seq 8190 8299); do ss -ltn | grep -q ":$p " || { echo $p; break; }; done)   # a port no other project uses
+sed -i "s/^WEB_PORT=.*/WEB_PORT=$P/" .env
 docker compose up -d --build
-sudo cp deploy/nginx-site.conf /etc/nginx/sites-available/droply
-sudo ln -s /etc/nginx/sites-available/droply /etc/nginx/sites-enabled/droply
+sed "s/127.0.0.1:8090/127.0.0.1:$P/" deploy/nginx-site.conf | sudo tee /etc/nginx/conf.d/droply.conf
 sudo nginx -t && sudo systemctl reload nginx
 sudo certbot --nginx -d droply.ecobridgers.com
 ```
