@@ -17,7 +17,7 @@ First time:
 ```
 git clone https://github.com/DevamGandhi294/WaterMilk.git droply && cd droply
 cp .env.example .env
-sed -i "s/^DB_PASSWORD=.*/DB_PASSWORD=$(openssl rand -hex 24)/; s/^TEST_OTP=.*/TEST_OTP=$(shuf -i 1000-9999 -n 1)/" .env
+sed -i "s/^DB_PASSWORD=.*/DB_PASSWORD=$(openssl rand -hex 24)/; s/^TEST_OTP=.*/TEST_OTP=123456/" .env
 P=$(for p in $(seq 8190 8299); do ss -ltn | grep -q ":$p " || { echo $p; break; }; done)   # a port no other project uses
 sed -i "s/^WEB_PORT=.*/WEB_PORT=$P/" .env
 docker compose up -d --build
@@ -55,7 +55,7 @@ Not used yet. To build a test APK, open **Actions**, **Test and build**, **Run w
 ```
 cd server
 npm ci
-DATABASE_URL=postgres://user:pass@localhost:5432/droply TEST_OTP=1234 npm start
+DATABASE_URL=postgres://user:pass@localhost:5432/droply TEST_OTP=123456 npm start
 ```
 
 ## Tests

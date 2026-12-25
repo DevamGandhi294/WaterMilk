@@ -5,7 +5,7 @@ import 'api.dart';
 import 'theme.dart';
 import 'widgets.dart';
 
-/// Mobile number, then the 4-digit code. Calls [onDone] when logged in.
+/// Mobile number, then the 6-digit code. Calls [onDone] when logged in.
 class PhoneLogin extends StatefulWidget {
   const PhoneLogin({super.key, required this.api, required this.onDone});
   final Api api;
@@ -38,7 +38,7 @@ class _PhoneLoginState extends State<PhoneLogin> {
   }
 
   Future<void> verify() async {
-    if (code.text.length != 4) return say(context, 'Enter the 4-digit code.');
+    if (code.text.length != 6) return say(context, 'Enter the 6-digit code.');
     await widget.api.verify(phone.text, code.text);
     await widget.onDone();
   }
@@ -49,14 +49,14 @@ class _PhoneLoginState extends State<PhoneLogin> {
     spacing: 16,
     children: sent
         ? [
-            Text('Enter the 4-digit code', style: heading(28)),
+            Text('Enter the 6-digit code', style: heading(28)),
             Text('We sent it on WhatsApp to ${phone.text}.', style: body(17, color: muted)),
             MergeSemantics(child: Semantics(
-              label: '4-digit code',
+              label: '6-digit code',
               child: TextField(
-                controller: code, autofocus: true, keyboardType: TextInputType.number, maxLength: 4, textAlign: TextAlign.center,
+                controller: code, autofocus: true, keyboardType: TextInputType.number, maxLength: 6, textAlign: TextAlign.center,
                 autofillHints: const [AutofillHints.oneTimeCode], inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-                style: body(32, weight: FontWeight.w700).copyWith(letterSpacing: 16), decoration: const InputDecoration(counterText: '', hintText: '0000'),
+                style: body(32, weight: FontWeight.w700).copyWith(letterSpacing: 10), decoration: const InputDecoration(counterText: '', hintText: '000000'),
               ),
             )),
             ActionButton('Continue', verify),

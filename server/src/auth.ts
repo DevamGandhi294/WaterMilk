@@ -14,7 +14,7 @@ export function authRoutes({ app, pool, now, messenger, testOtp }: Ctx) {
     const hourAgo = new Date(now().getTime() - 3_600_000);
     const { rows } = await pool.query('SELECT count(*) AS n FROM otps WHERE phone = $1 AND created_at > $2', [phone, hourAgo]);
     if (rows[0]!.n >= 5) throw new Refuse(429, 'too_many_codes');
-    const code = testOtp ?? String(randomInt(1000, 10_000));
+    const code = testOtp ?? String(randomInt(100_000, 1_000_000));
     await pool.query('INSERT INTO otps (phone, role, code_hash, expires_at, created_at) VALUES ($1, $2, $3, $4, $5)', [
       phone, role, hash(phone + code), new Date(now().getTime() + 10 * 60_000), now(),
     ]);
@@ -23,7 +23,7 @@ export function authRoutes({ app, pool, now, messenger, testOtp }: Ctx) {
   });
 
   app.post('/auth/verify', async (req) => {
-    const { phone, role, code } = parse(z.object({ phone: Phone, role: Role, code: z.string().regex(/^\d{4}$/) }), req.body);
+    const { phone, role, code } = parse(z.object({ phone: Phone, role: Role, code: z.string().regex(/^\d{6}$/) }), req.body);
     // Counting the try in the same statement stops parallel guesses from getting extra tries.
     const { rows } = await pool.query(
       `UPDATE otps SET tries = tries + 1

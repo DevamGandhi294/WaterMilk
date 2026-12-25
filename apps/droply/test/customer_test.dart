@@ -54,7 +54,7 @@ void main() {
     await t.enterText(find.byType(TextField), '+91 98765 00002');
     await t.tap(find.text('Get code'));
     await t.pumpAndSettle();
-    await t.enterText(find.byType(TextField), '1234');
+    await t.enterText(find.byType(TextField), '123456');
     await t.tap(find.text('Continue'));
     await t.pumpAndSettle();
     await t.enterText(find.byType(TextField).first, 'Asha');

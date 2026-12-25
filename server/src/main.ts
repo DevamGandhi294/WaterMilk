@@ -4,7 +4,7 @@ import { logMessenger } from './messenger.ts';
 
 const { DATABASE_URL, PORT = '3000', WEB_ORIGIN, TEST_OTP } = process.env;
 if (!DATABASE_URL) throw new Error('DATABASE_URL is missing');
-if (TEST_OTP && !/^\d{4}$/.test(TEST_OTP)) throw new Error('TEST_OTP must be 4 digits');
+if (TEST_OTP && !/^\d{6}$/.test(TEST_OTP)) throw new Error('TEST_OTP must be 6 digits');
 if (TEST_OTP) console.warn('TEST_OTP is set: anyone can log in as any number. Remove it before real customers use this server.');
 
 const pool = connect(DATABASE_URL);
