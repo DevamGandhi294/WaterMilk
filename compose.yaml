@@ -27,7 +27,7 @@ services:
     logging: &logs
       options: { max-size: 10m, max-file: "3" }
 
-  # The customer website. It also passes /api to the api container.
+  # The website for customers and vendors. It also passes /api to the api container.
   web:
     build:
       context: .

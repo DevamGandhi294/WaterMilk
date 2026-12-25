@@ -1,0 +1,21 @@
+import 'package:droply/main.dart';
+import 'package:droply_core/droply_core.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+void main() {
+  testWidgets('the app asks who you are, and Back returns to the question', (t) async {
+    SharedPreferences.setMockInitialValues({});
+    await t.pumpWidget(DroplyApp(customer: Api('customer'), vendor: Api('vendor')));
+    await t.pumpAndSettle();
+    await t.tap(find.text('Vendor'));
+    await t.pumpAndSettle();
+    expect(find.text('Log in as vendor'), findsOneWidget);
+    await t.tap(find.byTooltip('Back'));
+    await t.pumpAndSettle();
+    await t.tap(find.text('Customer'));
+    await t.pumpAndSettle();
+    expect(find.text('Join your vendor'), findsOneWidget);
+    expect((await SharedPreferences.getInstance()).getString('role'), 'customer');
+  });
+}

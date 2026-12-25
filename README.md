@@ -5,9 +5,8 @@ Daily water and milk delivery: the vendor taps Done at each house, and the custo
 | Folder | What it is |
 | --- | --- |
 | `server` | API and database (Node.js 22, PostgreSQL) |
-| `apps/customer` | Customer app for Android and the customer website (Flutter) |
-| `apps/vendor` | Vendor app for Android (Flutter) |
-| `packages/droply_core` | Code both apps share |
+| `apps/droply` | The app for customers and vendors: website, and later Android (Flutter) |
+| `packages/droply_core` | Code that customer and vendor pages share |
 
 ## Put it on the server
 
@@ -42,9 +41,9 @@ docker compose exec -T db pg_restore -U droply -d droply --clean --if-exists < b
 docker compose start api
 ```
 
-## Android apps
+## Android app
 
-Every push to `main` builds both APK files and puts them in the [Test apps](https://github.com/DevamGandhi294/WaterMilk/releases/tag/test-apps) release. They are signed with a test key. For Google Play, build with `DROPLY_KEYSTORE`, `DROPLY_KEYSTORE_PASSWORD` and `DROPLY_KEY_ALIAS` set.
+Not used yet. To build a test APK, open **Actions**, **Test and build**, **Run workflow**. It goes to the [Test apps](https://github.com/DevamGandhi294/WaterMilk/releases/tag/test-apps) release. It is signed with a test key. For Google Play, build with `DROPLY_KEYSTORE`, `DROPLY_KEYSTORE_PASSWORD` and `DROPLY_KEY_ALIAS` set.
 
 ## Login codes
 
@@ -63,6 +62,5 @@ DATABASE_URL=postgres://user:pass@localhost:5432/droply TEST_OTP=1234 npm start
 ```
 cd server && npm run check && TEST_DATABASE_URL=postgres://localhost/droply_test npm test   # wipes that database
 cd packages/droply_core && flutter test
-cd apps/customer && flutter test
-cd apps/vendor && flutter test
+cd apps/droply && flutter test
 ```

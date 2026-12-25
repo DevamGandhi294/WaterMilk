@@ -1,7 +1,7 @@
 **
 !packages
-!apps/customer
+!apps/droply
 !deploy
 **/build
 **/.dart_tool
-apps/customer/android
+apps/droply/android

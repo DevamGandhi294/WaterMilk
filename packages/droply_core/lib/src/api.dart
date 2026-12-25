@@ -52,12 +52,12 @@ class Api {
 
   bool get loggedIn => _token != null;
 
-  Future<void> load() async => _token = (await SharedPreferences.getInstance()).getString('token');
+  Future<void> load() async => _token = (await SharedPreferences.getInstance()).getString('token_$role');
 
   Future<void> _save(String? token) async {
     _token = token;
     final p = await SharedPreferences.getInstance();
-    token == null ? await p.remove('token') : await p.setString('token', token);
+    token == null ? await p.remove('token_$role') : await p.setString('token_$role', token);
   }
 
   Future<Json> get(String path) => _send('GET', path);
