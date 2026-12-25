@@ -3,8 +3,8 @@ import 'dart:convert';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
-import 'package:novito_core/novito_core.dart';
-import 'package:novito_customer/main.dart';
+import 'package:droply_core/droply_core.dart';
+import 'package:droply_customer/main.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 const prices = {'jar_plain': 3000, 'jar_tap': 4000, 'milk': 6000};

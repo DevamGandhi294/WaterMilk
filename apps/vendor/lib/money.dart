@@ -1,4 +1,4 @@
-import 'package:novito_core/novito_core.dart';
+import 'package:droply_core/droply_core.dart';
 
 import 'register.dart';
 

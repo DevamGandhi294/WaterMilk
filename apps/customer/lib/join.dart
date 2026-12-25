@@ -1,7 +1,7 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
-import 'package:novito_core/novito_core.dart';
+import 'package:droply_core/droply_core.dart';
 
 import 'address.dart';
 import 'home.dart';
@@ -95,7 +95,7 @@ class _JoinPageState extends State<JoinPage> {
             child: Padding(
               padding: const EdgeInsets.fromLTRB(20, 18, 20, 18),
               child: Row(children: [
-                if (canClose) IconButton(tooltip: 'Back', color: Colors.white, icon: const Icon(Icons.arrow_back), onPressed: () => Navigator.pop(context)) else const NovitoLogo(size: 44),
+                if (canClose) IconButton(tooltip: 'Back', color: Colors.white, icon: const Icon(Icons.arrow_back), onPressed: () => Navigator.pop(context)) else const DroplyLogo(size: 44),
                 const SizedBox(width: 12),
                 Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                   Text('Join your vendor', style: heading(28, Colors.white)),

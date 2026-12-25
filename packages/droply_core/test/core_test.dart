@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:novito_core/novito_core.dart';
+import 'package:droply_core/droply_core.dart';
 
 void main() {
   test('money', () {

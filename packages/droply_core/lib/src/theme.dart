@@ -12,7 +12,7 @@ const greenTint = Color(0xFFE0F4E8);
 const orange = Color(0xFFA84300);
 const orangeTint = Color(0xFFFFEFE0);
 
-const _p = 'packages/novito_core/';
+const _p = 'packages/droply_core/';
 
 TextStyle heading(double size, [Color color = ink]) =>
     TextStyle(fontFamily: '${_p}Baloo2', fontSize: size, fontWeight: FontWeight.w700, height: 1.15, color: color);
@@ -20,7 +20,7 @@ TextStyle heading(double size, [Color color = ink]) =>
 TextStyle body(double size, {FontWeight weight = FontWeight.w400, Color color = ink}) =>
     TextStyle(fontFamily: '${_p}Mukta', fontSize: size, fontWeight: weight, height: 1.35, color: color);
 
-ThemeData novitoTheme() {
+ThemeData droplyTheme() {
   final shape = RoundedRectangleBorder(borderRadius: BorderRadius.circular(12));
   OutlineInputBorder box(Color c, [double w = 1]) =>
       OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide(color: c, width: w));

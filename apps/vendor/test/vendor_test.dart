@@ -3,10 +3,10 @@ import 'dart:convert';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
-import 'package:novito_core/novito_core.dart';
-import 'package:novito_vendor/customers.dart';
-import 'package:novito_vendor/register.dart';
-import 'package:novito_vendor/today.dart';
+import 'package:droply_core/droply_core.dart';
+import 'package:droply_vendor/customers.dart';
+import 'package:droply_vendor/register.dart';
+import 'package:droply_vendor/today.dart';
 
 void main() {
   testWidgets('Done sends the delivery and the house moves to Finished', (t) async {
@@ -26,7 +26,7 @@ void main() {
         ],
       }), 200);
     });
-    await t.pumpWidget(MaterialApp(theme: novitoTheme(), home: Scaffold(body: TodayTab(api: Api('vendor', url: 'http://test', client: client), onShare: () {}))));
+    await t.pumpWidget(MaterialApp(theme: droplyTheme(), home: Scaffold(body: TodayTab(api: Api('vendor', url: 'http://test', client: client), onShare: () {}))));
     await t.pumpAndSettle();
     expect(find.text('1 of 1'), findsOneWidget);
     await t.tap(find.text('Done'));

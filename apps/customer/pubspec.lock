@@ -89,6 +89,13 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "0.7.15"
+  droply_core:
+    dependency: "direct main"
+    description:
+      path: "../../packages/droply_core"
+      relative: true
+    source: path
+    version: "0.0.1"
   fake_async:
     dependency: transitive
     description:
@@ -365,13 +372,6 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "7.5.1"
-  novito_core:
-    dependency: "direct main"
-    description:
-      path: "../../packages/novito_core"
-      relative: true
-    source: path
-    version: "0.0.1"
   objective_c:
     dependency: transitive
     description:

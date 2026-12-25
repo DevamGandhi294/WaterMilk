@@ -1,4 +1,4 @@
-import 'package:novito_core/novito_core.dart';
+import 'package:droply_core/droply_core.dart';
 
 /// Pay the vendor directly. The vendor confirms, and only then the amount goes down.
 Future<bool> pay(BuildContext context, Api api, Account a, int balance) async =>

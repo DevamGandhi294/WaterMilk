@@ -1,5 +1,5 @@
 import 'package:flutter_web_plugins/url_strategy.dart' if (dart.library.io) 'no_web.dart';
-import 'package:novito_core/novito_core.dart';
+import 'package:droply_core/droply_core.dart';
 
 import 'home.dart';
 import 'join.dart';
@@ -34,7 +34,7 @@ class _CustomerAppState extends State<CustomerApp> {
 
   @override
   Widget build(BuildContext context) => MaterialApp(
-    title: 'Novito', navigatorKey: nav, theme: novitoTheme(), debugShowCheckedModeBanner: false,
+    title: 'Droply', navigatorKey: nav, theme: droplyTheme(), debugShowCheckedModeBanner: false,
     // One start page only: the default would also put the plain "/" page behind a "/?v=CODE" link.
     onGenerateInitialRoutes: (_) => [MaterialPageRoute(builder: _start)],
     onGenerateRoute: (_) => MaterialPageRoute(builder: _start),

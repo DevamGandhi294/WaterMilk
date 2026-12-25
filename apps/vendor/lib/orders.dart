@@ -1,4 +1,4 @@
-import 'package:novito_core/novito_core.dart';
+import 'package:droply_core/droply_core.dart';
 
 extension type VendorOrder(Json j) implements OrderView {
   String get name => j['name'] as String? ?? 'Customer';

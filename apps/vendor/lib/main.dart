@@ -1,4 +1,4 @@
-import 'package:novito_core/novito_core.dart';
+import 'package:droply_core/droply_core.dart';
 
 import 'register.dart';
 import 'shell.dart';
@@ -31,7 +31,7 @@ class _VendorAppState extends State<VendorApp> {
 
   @override
   Widget build(BuildContext context) => MaterialApp(
-    title: 'Novito Vendor', navigatorKey: nav, theme: novitoTheme(), debugShowCheckedModeBanner: false,
+    title: 'Droply Vendor', navigatorKey: nav, theme: droplyTheme(), debugShowCheckedModeBanner: false,
     home: widget.api.loggedIn ? VendorGate(api: widget.api) : WelcomePage(api: widget.api),
   );
 }
@@ -64,8 +64,8 @@ class WelcomePage extends StatelessWidget {
           child: Padding(
             padding: const EdgeInsets.fromLTRB(24, 28, 24, 28),
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, spacing: 8, children: [
-              const NovitoLogo(size: 48),
-              Text('Novito for vendors', style: heading(32, Colors.white)),
+              const DroplyLogo(size: 48),
+              Text('Droply for vendors', style: heading(32, Colors.white)),
               Text('Water and milk deliveries, hisab and money in one place.', style: body(17, color: Colors.white)),
             ]),
           ),

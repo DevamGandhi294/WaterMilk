@@ -1,4 +1,4 @@
-import 'package:novito_core/novito_core.dart';
+import 'package:droply_core/droply_core.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import 'qr.dart';
@@ -153,7 +153,7 @@ class _AreaPageState extends State<AreaPage> {
       ActionButton(lat == null ? 'Set my shop\'s place' : 'Shop\'s place is set. Set again', () async {
         final at = await whereAmI();
         if (!context.mounted) return;
-        if (at == null) return say(context, 'Allow location for Novito and try again.');
+        if (at == null) return say(context, 'Allow location for Droply and try again.');
         setState(() {
           lat = at.lat;
           lng = at.lng;
@@ -161,7 +161,7 @@ class _AreaPageState extends State<AreaPage> {
       }, look: Look.soft, icon: lat == null ? Icons.place_outlined : Icons.check),
       Text('Press this when you are at your shop.', style: body(16, color: muted)),
       SplitRow(Text('How far you go', style: body(18, weight: FontWeight.w600)), CountPicker(text: '$km km', what: 'distance', value: km, min: 1, max: 50, onChanged: (n) => setState(() => km = n))),
-      Text('New customers near you can find your shop in Novito.', style: body(16, color: muted)),
+      Text('New customers near you can find your shop in Droply.', style: body(16, color: muted)),
       ActionButton('Save', () async {
         if (lat == null) return say(context, 'Set your shop\'s place first.');
         await saveSettings(context, widget.api, {'lat': lat, 'lng': lng, 'radiusKm': km});

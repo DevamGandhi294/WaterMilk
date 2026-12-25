@@ -3,7 +3,7 @@ import 'dart:ui' as ui;
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:gal/gal.dart';
-import 'package:novito_core/novito_core.dart';
+import 'package:droply_core/droply_core.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 import 'package:share_plus/share_plus.dart';
 
@@ -32,14 +32,14 @@ class _QrPageState extends State<QrPage> {
   Future<void> share() async {
     final png = await picture();
     await SharePlus.instance.share(ShareParams(
-      text: 'Join ${shop.name} on Novito: ${joinLink(shop.code)}\nVendor code: ${shop.code}',
-      files: [XFile.fromData(png, mimeType: 'image/png')], fileNameOverrides: ['novito-${shop.code}.png'],
+      text: 'Join ${shop.name} on Droply: ${joinLink(shop.code)}\nVendor code: ${shop.code}',
+      files: [XFile.fromData(png, mimeType: 'image/png')], fileNameOverrides: ['droply-${shop.code}.png'],
     ));
   }
 
   Future<void> download() async {
     try {
-      await Gal.putImageBytes(await picture(), name: 'novito-${shop.code}');
+      await Gal.putImageBytes(await picture(), name: 'droply-${shop.code}');
       if (mounted) say(context, 'Saved in your photos.');
     } on GalException {
       if (mounted) say(context, 'Could not save. Allow photos, or use Share.');

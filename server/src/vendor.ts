@@ -58,7 +58,7 @@ export function vendorRoutes(ctx: Ctx) {
         await q.query('UPDATE vendors SET name = $2 WHERE id = $1', [req.userId, b.name]);
         await savePrices(q, req.userId, b.prices);
         if (v.code) return { code: v.code };
-        const letters = (b.name.toUpperCase().replace(/[^A-Z]/g, '') + 'NOVI').slice(0, 4);
+        const letters = (b.name.toUpperCase().replace(/[^A-Z]/g, '') + 'DROP').slice(0, 4);
         for (let i = 0; i < 20; i++) {
           const code = letters + String(randomInt(0, i < 5 ? 100 : 10_000)).padStart(i < 5 ? 2 : 4, '0');
           const taken = await q.query('SELECT 1 FROM vendors WHERE code = $1', [code]);

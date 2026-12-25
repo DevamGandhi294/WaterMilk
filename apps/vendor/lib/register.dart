@@ -1,4 +1,4 @@
-import 'package:novito_core/novito_core.dart';
+import 'package:droply_core/droply_core.dart';
 
 /// The vendor's own shop, as the server answers it.
 extension type Shop(Json j) {

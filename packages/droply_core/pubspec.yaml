@@ -1,5 +1,5 @@
-name: novito_core
-description: "Shared by the Novito customer and vendor apps"
+name: droply_core
+description: "Shared by the Droply customer and vendor apps"
 version: 0.0.1
 publish_to: none
 

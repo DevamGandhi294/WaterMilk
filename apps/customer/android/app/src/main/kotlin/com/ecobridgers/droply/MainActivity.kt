@@ -1,4 +1,4 @@
-package com.ecobridgers.novito
+package com.ecobridgers.droply
 
 import io.flutter.embedding.android.FlutterActivity
 

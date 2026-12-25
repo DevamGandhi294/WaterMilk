@@ -1,5 +1,5 @@
-name: novito_customer
-description: "Novito customer app and website"
+name: droply_customer
+description: "Droply customer app and website"
 publish_to: 'none'
 version: 0.1.0+1
 
@@ -12,8 +12,8 @@ dependencies:
   flutter_web_plugins:
     sdk: flutter
   mobile_scanner: ^7.5.1
-  novito_core:
-    path: ../../packages/novito_core
+  droply_core:
+    path: ../../packages/droply_core
   url_launcher: ^6.3.3
 
 dev_dependencies:

@@ -1,17 +1,17 @@
-name: novito
+name: droply
 
 services:
   db:
     image: postgres:16-alpine
     restart: unless-stopped
     environment:
-      POSTGRES_USER: novito
-      POSTGRES_DB: novito
+      POSTGRES_USER: droply
+      POSTGRES_DB: droply
       POSTGRES_PASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD in .env}
     volumes:
       - db:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U novito -d novito"]
+      test: ["CMD-SHELL", "pg_isready -U droply -d droply"]
       interval: 5s
       retries: 12
 
@@ -19,7 +19,7 @@ services:
     build: ./server
     restart: unless-stopped
     environment:
-      DATABASE_URL: postgres://novito:${DB_PASSWORD}@db:5432/novito
+      DATABASE_URL: postgres://droply:${DB_PASSWORD}@db:5432/droply
       TEST_OTP: ${TEST_OTP:-}
     depends_on:
       db:

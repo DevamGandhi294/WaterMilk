@@ -19,7 +19,7 @@ jobs:
     services:
       db:
         image: postgres:16-alpine
-        env: { POSTGRES_PASSWORD: test, POSTGRES_DB: novito_test }
+        env: { POSTGRES_PASSWORD: test, POSTGRES_DB: droply_test }
         ports: ["5432:5432"]
         options: --health-cmd "pg_isready" --health-interval 3s --health-retries 20
     defaults: { run: { working-directory: server } }
@@ -30,7 +30,7 @@ jobs:
       - run: npm ci
       - run: npm run check
       - run: npm test
-        env: { TEST_DATABASE_URL: "postgres://postgres:test@localhost:5432/novito_test" }
+        env: { TEST_DATABASE_URL: "postgres://postgres:test@localhost:5432/droply_test" }
 
   apps:
     runs-on: ubuntu-latest
@@ -44,7 +44,7 @@ jobs:
           git clone -q --depth 1 -b $FLUTTER https://github.com/flutter/flutter.git ~/flutter
           echo "$HOME/flutter/bin" >> "$GITHUB_PATH"
       - run: flutter analyze && flutter test
-        working-directory: packages/novito_core
+        working-directory: packages/droply_core
       - run: flutter analyze && flutter test
         working-directory: apps/${{ matrix.app }}
       # Keeps one test signing key, so a new test APK installs over the old one.
@@ -52,12 +52,12 @@ jobs:
         with: { path: ~/.android/debug.keystore, key: test-signing-key }
       - run: flutter build apk --release --dart-define=API_URL=$SITE/api --dart-define=WEB_URL=$SITE
         working-directory: apps/${{ matrix.app }}
-      - run: mv build/app/outputs/flutter-apk/app-release.apk ~/novito-${{ matrix.app }}.apk
+      - run: mv build/app/outputs/flutter-apk/app-release.apk ~/droply-${{ matrix.app }}.apk
         working-directory: apps/${{ matrix.app }}
       - uses: actions/upload-artifact@v4
         with:
-          name: novito-${{ matrix.app }}
-          path: ~/novito-${{ matrix.app }}.apk
+          name: droply-${{ matrix.app }}
+          path: ~/droply-${{ matrix.app }}.apk
           retention-days: 30
 
   # Puts the newest test apps at one fixed link that opens on a phone.
@@ -74,5 +74,5 @@ jobs:
       - uses: actions/download-artifact@v5
         with: { merge-multiple: true }
       - run: |
-          gh release view test-apps >/dev/null 2>&1 || gh release create test-apps --prerelease --title "Test apps" --notes "Newest Android test builds of Novito. Not for Google Play."
-          gh release upload test-apps novito-customer.apk novito-vendor.apk --clobber
+          gh release view test-apps >/dev/null 2>&1 || gh release create test-apps --prerelease --title "Test apps" --notes "Newest Android test builds of Droply. Not for Google Play."
+          gh release upload test-apps droply-customer.apk droply-vendor.apk --clobber

@@ -1,5 +1,5 @@
-name: novito_vendor
-description: "Novito vendor app"
+name: droply_vendor
+description: "Droply vendor app"
 publish_to: 'none'
 version: 0.1.0+1
 
@@ -10,8 +10,8 @@ dependencies:
   flutter:
     sdk: flutter
   gal: ^3.0.2
-  novito_core:
-    path: ../../packages/novito_core
+  droply_core:
+    path: ../../packages/droply_core
   qr_flutter: ^4.1.0
   share_plus: ^13.3.1
   url_launcher: ^6.3.3

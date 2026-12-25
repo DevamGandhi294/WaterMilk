@@ -5,7 +5,7 @@ plugins {
 }
 
 android {
-    namespace = "com.ecobridgers.novito.vendor"
+    namespace = "com.ecobridgers.droply.vendor"
     compileSdk = flutter.compileSdkVersion
     ndkVersion = flutter.ndkVersion
 
@@ -16,7 +16,7 @@ android {
 
     defaultConfig {
         // Google Play never lets this change after the first upload.
-        applicationId = "com.ecobridgers.novito.vendor"
+        applicationId = "com.ecobridgers.droply.vendor"
         // You can update the following values to match your application needs.
         // For more information, see: https://flutter.dev/to/review-gradle-config.
         minSdk = flutter.minSdkVersion
@@ -30,13 +30,13 @@ android {
     }
 
     // The real key comes from the build machine's environment. Without it, the debug key is used for test builds.
-    val keyFile = System.getenv("NOVITO_KEYSTORE")
+    val keyFile = System.getenv("DROPLY_KEYSTORE")
     if (keyFile != null) {
         signingConfigs.create("release") {
             storeFile = file(keyFile)
-            storePassword = System.getenv("NOVITO_KEYSTORE_PASSWORD")
-            keyAlias = System.getenv("NOVITO_KEY_ALIAS")
-            keyPassword = System.getenv("NOVITO_KEYSTORE_PASSWORD")
+            storePassword = System.getenv("DROPLY_KEYSTORE_PASSWORD")
+            keyAlias = System.getenv("DROPLY_KEY_ALIAS")
+            keyPassword = System.getenv("DROPLY_KEYSTORE_PASSWORD")
         }
     }
 

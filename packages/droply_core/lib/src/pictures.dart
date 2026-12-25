@@ -81,8 +81,8 @@ class _Milk extends CustomPainter {
   bool shouldRepaint(_Milk old) => false;
 }
 
-class NovitoLogo extends StatelessWidget {
-  const NovitoLogo({super.key, this.size = 46, this.drop = Colors.white, this.mark = const Color(0xFF0B57D0)});
+class DroplyLogo extends StatelessWidget {
+  const DroplyLogo({super.key, this.size = 46, this.drop = Colors.white, this.mark = const Color(0xFF0B57D0)});
   final double size;
   final Color drop, mark;
 

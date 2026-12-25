@@ -5,7 +5,7 @@
     <!-- Only old phones need this to save the QR picture. -->
     <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" android:maxSdkVersion="29"/>
     <application
-        android:label="Novito Vendor"
+        android:label="Droply Vendor"
         android:allowBackup="false"
         android:requestLegacyExternalStorage="true"
         android:name="${applicationName}"
