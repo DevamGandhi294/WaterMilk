@@ -59,3 +59,20 @@ jobs:
           name: novito-${{ matrix.app }}
           path: ~/novito-${{ matrix.app }}.apk
           retention-days: 30
+
+  # Puts the newest test apps at one fixed link that opens on a phone.
+  release:
+    needs: [server, apps]
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/download-artifact@v5
+        with: { merge-multiple: true }
+      - run: |
+          gh release view test-apps >/dev/null 2>&1 || gh release create test-apps --prerelease --title "Test apps" --notes "Newest Android test builds of Novito. Not for Google Play."
+          gh release upload test-apps novito-customer.apk novito-vendor.apk --clobber

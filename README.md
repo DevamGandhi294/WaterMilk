@@ -44,7 +44,7 @@ docker compose start api
 
 ## Android apps
 
-Every push builds both APK files: open **Actions**, the newest run, then **Artifacts**. They are signed with a test key. For Google Play, build with `NOVITO_KEYSTORE`, `NOVITO_KEYSTORE_PASSWORD` and `NOVITO_KEY_ALIAS` set.
+Every push to `main` builds both APK files and puts them in the [Test apps](https://github.com/DevamGandhi294/WaterMilk/releases/tag/test-apps) release. They are signed with a test key. For Google Play, build with `NOVITO_KEYSTORE`, `NOVITO_KEYSTORE_PASSWORD` and `NOVITO_KEY_ALIAS` set.
 
 ## Login codes
 
