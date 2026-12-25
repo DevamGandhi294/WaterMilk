@@ -235,7 +235,7 @@ test('one vendor or customer can never reach another one', async () => {
 test('login: wrong codes run out, codes work once, too many requests are refused', async () => {
   const phone = '9000000009';
   await call(null, 'POST', '/auth/otp', { phone, role: 'customer' });
-  const code = codes.get(phone)!, wrong = code === '1111' ? '2222' : '1111';
+  const code = codes.get(phone)!, wrong = code === '111111' ? '2222' : '111111';
   const tries = await Promise.all(Array.from({ length: 8 }, () => app.inject({ method: 'POST', url: '/auth/verify', payload: { phone, role: 'customer', code: wrong } })));
   assert.equal(tries.filter((t) => t.json().code === 'code_wrong').length, 5);
   assert.equal((await call(null, 'POST', '/auth/verify', { phone, role: 'customer', code }, 400)).code, 'code_expired');
