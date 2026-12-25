@@ -1,0 +1,7 @@
+**
+!packages
+!apps/customer
+!deploy
+**/build
+**/.dart_tool
+apps/customer/android

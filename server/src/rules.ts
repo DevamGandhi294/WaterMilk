@@ -48,3 +48,6 @@ export function kmBetween(a: { lat: number; lng: number }, b: { lat: number; lng
     Math.cos(a.lat * r) * Math.cos(b.lat * r) * Math.sin(((b.lng - a.lng) * r) / 2) ** 2;
   return 12742 * Math.asin(Math.min(1, Math.sqrt(h)));
 }
+
+/** Nobody should get a 60-minute order at night. India time, "HH:MM". */
+export const immediateHours = (time: string) => time >= '07:00' && time < '21:00';

@@ -18,7 +18,8 @@ export interface AppOptions {
 }
 
 export async function buildApp({ pool, messenger, now = () => new Date(), testOtp, webOrigin, logger = false, perMinute = 120 }: AppOptions) {
-  const app = Fastify({ logger, trustProxy: true, bodyLimit: 64 * 1024 });
+  // Two proxies stand in front: the server's own Nginx and the website container.
+  const app = Fastify({ logger, trustProxy: 2, bodyLimit: 64 * 1024 });
   await app.register(cors, { origin: webOrigin ?? false, methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE'] });
   await app.register(rateLimit, { max: perMinute, timeWindow: '1 minute' });
   app.decorateRequest('userId', 0);

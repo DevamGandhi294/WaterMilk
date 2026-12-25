@@ -3,7 +3,7 @@ import { requireRole } from './auth.ts';
 import { balances, currentPlan, firstOpenDate, hisab, jarsAtHome, plansOf, prices, setPlan } from './accounts.ts';
 import { Refuse, idParam, parse, type Ctx, type Queryable } from './ctx.ts';
 import { tx, type Row } from './db.ts';
-import { addDays, amountOf, indiaTime, isPlanned, kmBetween, type Kind } from './rules.ts';
+import { addDays, amountOf, immediateHours, indiaTime, isPlanned, kmBetween, type Kind } from './rules.ts';
 
 export const KindIn = z.enum(['jar_plain', 'jar_tap', 'milk']);
 export const DateIn = z.iso.date();
@@ -19,10 +19,11 @@ const Text = (max: number) => z.string().trim().min(1).max(max);
 
 const VENDOR = 'id, name, code, address, lat, lng, radius_km, window_from, window_to, cutoff, immediate_on, immediate_fee, upi_id, paused';
 
-async function vendorCard(q: Queryable, v: Row) {
+/** What anyone may see. The phone number and UPI ID are only for the vendor's own customers. */
+async function vendorCard(q: Queryable, v: Row, now: Date) {
   return {
     id: v.id, name: v.name, code: v.code, address: v.address, windowFrom: v.window_from, windowTo: v.window_to, cutoff: v.cutoff,
-    immediateOn: v.immediate_on, immediateFee: v.immediate_fee, upiId: v.upi_id, paused: v.paused, prices: await prices(q, v.id),
+    immediateOn: v.immediate_on && immediateHours(indiaTime(now).time), immediateFee: v.immediate_fee, paused: v.paused, prices: await prices(q, v.id),
   };
 }
 
@@ -36,7 +37,7 @@ export function customerRoutes(ctx: Ctx) {
   };
 
   // Open to everyone: this is what a scanned QR code shows before login.
-  app.get('/public/vendors/:code', async (req) => vendorCard(pool, await findVendor((req.params as { code: string }).code)));
+  app.get('/public/vendors/:code', async (req) => vendorCard(pool, await findVendor((req.params as { code: string }).code), now()));
 
   app.register(async (r) => {
     r.addHook('onRequest', requireRole(ctx, 'customer'));
@@ -71,7 +72,7 @@ export function customerRoutes(ctx: Ctx) {
         }
         out.push({
           id: a.id, status: a.status, balance: owed.get(a.id) ?? 0, plan: a.status === 'active' ? currentPlan(mine, date) : [], next, today: marked?.status ?? null,
-          vendor: { ...(await vendorCard(pool, v)), phone: v.phone },
+          vendor: { ...(await vendorCard(pool, v, now())), phone: v.phone, upiId: v.upi_id },
           orders: orders.filter((o) => o.account_id === a.id).map((o) => ({ id: o.id, date: o.date, immediate: o.immediate, dueBy: o.due_by, fee: o.fee, items: o.items, status: o.status })),
         });
       }
@@ -105,7 +106,7 @@ export function customerRoutes(ctx: Ctx) {
       const near = rows.map((v) => ({ v, km: kmBetween(me as any, v as any) })).filter((x) => x.km <= x.v.radius_km).sort((a, b) => a.km - b.km).slice(0, 10);
       return {
         needLocation: false,
-        vendors: await Promise.all(near.map(async ({ v, km }) => ({ ...(await vendorCard(pool, v)), km: Math.round(km * 10) / 10, accountId: mine.get(v.id) ?? null }))),
+        vendors: await Promise.all(near.map(async ({ v, km }) => ({ ...(await vendorCard(pool, v, now())), km: Math.round(km * 10) / 10, accountId: mine.get(v.id) ?? null }))),
       };
     });
 
@@ -147,7 +148,8 @@ export function customerRoutes(ctx: Ctx) {
       const me = (await pool.query('SELECT name, address, lat, lng FROM customers WHERE id = $1', [req.userId])).rows[0]!;
       if (!me.address) throw new Refuse(409, 'address_needed');
       if (v.paused) throw new Refuse(409, 'vendor_paused');
-      if (b.immediate && !v.immediate_on) throw new Refuse(409, 'no_immediate');
+      const t = indiaTime(now());
+      if (b.immediate && !(v.immediate_on && immediateHours(t.time))) throw new Refuse(409, 'no_immediate');
       if (v.lat !== null && me.lat !== null && kmBetween(v as any, me as any) > v.radius_km) throw new Refuse(409, 'outside_area');
       const price = await prices(pool, v.id);
       const items = b.items.map((i) => {
@@ -155,7 +157,6 @@ export function customerRoutes(ctx: Ctx) {
         if (!p) throw new Refuse(400, 'not_sold');
         return { ...i, price: p };
       });
-      const t = indiaTime(now());
       let date = b.immediate ? t.date : firstOpenDate(now(), v.cutoff);
       const closed = new Set((await pool.query('SELECT date FROM holidays WHERE vendor_id = $1 AND date >= $2', [v.id, t.date])).rows.map((x) => x.date));
       if (b.immediate && closed.has(date)) throw new Refuse(409, 'vendor_holiday');

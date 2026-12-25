@@ -161,6 +161,10 @@ test('orders are accepted at once, repeated taps make one order, fee is charged 
   // After the cutoff a normal order comes tomorrow, or after a holiday.
   await call(v, 'POST', '/v/holidays', { date: '2026-12-11', on: true });
   assert.equal((await call(c, 'POST', `/c/accounts/${id}/orders`, { ...body, key: randomUUID(), immediate: false })).date, '2026-12-12');
+  // No immediate orders at night.
+  at('2026-12-10T21:00');
+  assert.equal((await call(c, 'GET', '/c/me')).accounts[0].vendor.immediateOn, false);
+  await call(c, 'POST', `/c/accounts/${id}/orders`, { ...body, key: randomUUID() }, 409);
 });
 
 test('orders outside the area or while paused are refused', async () => {
