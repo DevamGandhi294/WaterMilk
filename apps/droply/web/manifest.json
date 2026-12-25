@@ -3,7 +3,7 @@
   "short_name": "Droply",
   "start_url": "/",
   "display": "standalone",
-  "background_color": "#0B57D0",
+  "background_color": "#ffffff",
   "theme_color": "#0B57D0",
   "description": "Water and milk at home, with hisab every day.",
   "orientation": "portrait-primary",

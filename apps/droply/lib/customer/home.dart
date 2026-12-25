@@ -110,7 +110,7 @@ class _Home extends StatelessWidget {
                 padding: const EdgeInsets.fromLTRB(20, 14, 12, 20),
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                   Row(children: [
-                    const DroplyLogo(size: 28), const SizedBox(width: 8),
+                    const DroplyLogo(size: 36), const SizedBox(width: 8),
                     Expanded(child: Text('Droply', style: body(19, weight: FontWeight.w700, color: Colors.white))),
                     TextButton.icon(
                       style: TextButton.styleFrom(foregroundColor: Colors.white), icon: const Icon(Icons.person_outline), label: Text(me.name ?? 'Me', overflow: TextOverflow.ellipsis),

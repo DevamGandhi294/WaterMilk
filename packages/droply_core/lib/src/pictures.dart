@@ -81,35 +81,25 @@ class _Milk extends CustomPainter {
   bool shouldRepaint(_Milk old) => false;
 }
 
+/// The drop from the logo, on a white tile so that it also shows on blue.
 class DroplyLogo extends StatelessWidget {
-  const DroplyLogo({super.key, this.size = 46, this.drop = Colors.white, this.mark = const Color(0xFF0B57D0)});
+  const DroplyLogo({super.key, this.size = 46});
   final double size;
-  final Color drop, mark;
 
   @override
-  Widget build(BuildContext context) => ExcludeSemantics(child: CustomPaint(size: Size.square(size), painter: _Logo(drop, mark)));
+  Widget build(BuildContext context) => Container(
+    width: size, height: size, padding: EdgeInsets.all(size * .1),
+    decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(size * .24)),
+    child: Image.asset('images/mark.png', package: 'droply_core', filterQuality: FilterQuality.medium, excludeFromSemantics: true),
+  );
 }
 
-class _Logo extends CustomPainter {
-  const _Logo(this.drop, this.mark);
-  final Color drop, mark;
+/// The whole logo with the name, for white backgrounds.
+class DroplyName extends StatelessWidget {
+  const DroplyName({super.key, this.width = 180});
+  final double width;
 
   @override
-  void paint(Canvas c, Size s) {
-    c.scale(s.width / 48, s.height / 48);
-    c.drawPath(
-      Path()
-        ..moveTo(24, 3)..cubicTo(32, 13, 39, 20, 39, 29)
-        ..arcToPoint(const Offset(9, 29), radius: const Radius.circular(15))
-        ..cubicTo(9, 20, 16, 13, 24, 3)..close(),
-      Paint()..color = drop,
-    );
-    c.drawPath(
-      Path()..moveTo(17, 29)..lineTo(22, 34)..lineTo(31, 24),
-      _pen(mark.toARGB32(), 4)..strokeJoin = StrokeJoin.round,
-    );
-  }
-
-  @override
-  bool shouldRepaint(_Logo old) => old.drop != drop || old.mark != mark;
+  Widget build(BuildContext context) =>
+      Image.asset('images/logo.png', package: 'droply_core', width: width, filterQuality: FilterQuality.medium, semanticLabel: 'Droply');
 }

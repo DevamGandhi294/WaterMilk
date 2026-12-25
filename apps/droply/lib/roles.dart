@@ -30,29 +30,17 @@ class ChoosePage extends StatelessWidget {
       ]),
     );
     return Scaffold(
-      body: Column(children: [
-        Container(
-          width: double.infinity, color: blue,
-          child: SafeArea(
-            bottom: false,
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(24, 36, 24, 32),
-              child: Column(spacing: 6, children: [
-                const DroplyLogo(size: 72),
-                Text('Droply', style: heading(40, Colors.white)),
-                Text('Water and milk, with hisab every day', textAlign: TextAlign.center, style: body(17, color: Colors.white)),
-              ]),
-            ),
-          ),
-        ),
-        Expanded(
-          child: PageBody(padding: 24, gap: 16, children: [
-            Text('Who are you?', style: heading(28)),
-            choice('customer', const ProductPicture('jar_tap', size: 92), 'Customer', 'I buy water or milk'),
-            choice('vendor', const Icon(Icons.storefront, color: blue, size: 64), 'Vendor', 'I sell water or milk'),
-          ]),
-        ),
-      ]),
+      body: SafeArea(
+        child: PageBody(padding: 24, gap: 16, children: [
+          const SizedBox(height: 8),
+          const Center(child: DroplyName()),
+          Text('Water and milk, with hisab every day', textAlign: TextAlign.center, style: body(17, color: muted)),
+          const SizedBox(height: 8),
+          Text('Who are you?', style: heading(28)),
+          choice('customer', const ProductPicture('jar_tap', size: 92), 'Customer', 'I buy water or milk'),
+          choice('vendor', const Icon(Icons.storefront, color: blue, size: 64), 'Vendor', 'I sell water or milk'),
+        ]),
+      ),
     );
   }
 }
