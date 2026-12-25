@@ -1,4 +1,4 @@
-FROM debian:bookworm-slim AS build
+FROM ubuntu:24.04 AS build
 RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates curl git unzip xz-utils && rm -rf /var/lib/apt/lists/*
 RUN git clone -q --depth 1 -b 3.50.4 https://github.com/flutter/flutter.git /flutter && /flutter/bin/flutter precache --web
 ENV PATH=/flutter/bin:$PATH CI=true

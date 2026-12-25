@@ -1,6 +1,7 @@
 #!/bin/sh
 set -u
 umask 077
+sleep 60 # lets the api create its tables first
 while true; do
   file="/backups/novito-$(date +%F).dump"
   if pg_dump -h db -U novito -Fc -f "$file.part" novito; then
