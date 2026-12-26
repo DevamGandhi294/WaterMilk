@@ -2,6 +2,7 @@ import 'package:droply_core/droply_core.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../roles.dart';
+import 'people.dart';
 import 'qr.dart';
 import 'register.dart';
 
@@ -62,6 +63,9 @@ class MenuPage extends StatelessWidget {
               const Icon(Icons.chevron_right, color: Colors.white),
             ]),
           ),
+          group([
+            row(Icons.delivery_dining, 'Delivery people', 'Give them delivery-only access', PeoplePage(api: api, shopName: shop.name)),
+          ]),
           group([
             row(Icons.sell_outlined, 'Prices', [for (final k in shop.prices.kinds) '${productName(k)} ${rupees(shop.prices[k]!)}'].join('\n'), PricesPage(api: api, shop: shop)),
             row(Icons.schedule, 'Delivery time', '${clock(shop.windowFrom)} to ${clock(shop.windowTo)}${shop.immediateOn ? '\nImmediate: ${shop.immediateFee == 0 ? 'free' : rupees(shop.immediateFee)}' : ''}', TimePage(api: api, shop: shop)),

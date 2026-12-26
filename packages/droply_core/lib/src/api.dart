@@ -31,6 +31,9 @@ class ApiError implements Exception {
     'order_closed' => 'This order is already closed.',
     'payment_closed' => 'This payment is already answered.',
     'bad_input' => 'Something is missing or wrong. Check and try again.',
+    'not_added' => 'This number is not added yet. Ask your vendor to add you.',
+    'too_many_jars' => 'This customer does not have so many jars.',
+    'person_taken' => 'This number already delivers for a shop.',
     'login_needed' => 'Please log in again.',
     _ => 'Something went wrong. Try again.',
   };

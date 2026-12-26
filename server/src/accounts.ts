@@ -70,16 +70,33 @@ export async function balances(q: Queryable, accountIds: number[]): Promise<Map<
 export async function jarsAtHome(q: Queryable, accountId: number): Promise<number> {
   const { rows } = await q.query(
     `SELECT coalesce((SELECT sum(qty) FROM deliveries WHERE account_id = $1 AND status = 'delivered' AND kind IN ('jar_plain', 'jar_tap')), 0)
-       - coalesce((SELECT sum(qty) FROM empties WHERE account_id = $1), 0) AS n`, [accountId]);
+       - coalesce((SELECT sum(qty) FROM empties WHERE account_id = $1), 0)
+       - coalesce((SELECT sum(qty) FROM jar_returns WHERE account_id = $1), 0) AS n`, [accountId]);
   return Math.max(0, rows[0]!.n);
 }
+
+/**
+ * Jars at each home that came on an earlier day and are not back yet.
+ * A jar given today is still full, so it is never expected back today.
+ */
+export async function oldJars(q: Queryable, accountIds: number[], date: string): Promise<Map<number, number>> {
+  const { rows } = await q.query(
+    `SELECT a.id, greatest(0,
+       coalesce((SELECT sum(qty) FROM deliveries WHERE account_id = a.id AND date < $2 AND status = 'delivered' AND kind IN ('jar_plain', 'jar_tap')), 0)
+       - coalesce((SELECT sum(qty) FROM empties WHERE account_id = a.id), 0)
+       - coalesce((SELECT sum(qty) FROM jar_returns WHERE account_id = a.id), 0)) AS n
+     FROM accounts a WHERE a.id = ANY($1)`, [accountIds, date]);
+  return new Map(rows.map((r) => [r.id, r.n]));
+}
+
+export const jarCount = (items: { kind: Kind; qty: number }[]) => items.reduce((n, i) => n + (i.kind === 'milk' ? 0 : i.qty), 0);
 
 /** Jars out with all of a vendor's customers together. */
 export async function jarsAtHomes(q: Queryable, vendorId: number): Promise<number> {
   const { rows } = await q.query(
     `SELECT coalesce(sum(greatest(0, given - back)), 0) AS n FROM (
        SELECT coalesce((SELECT sum(qty) FROM deliveries WHERE account_id = a.id AND status = 'delivered' AND kind IN ('jar_plain', 'jar_tap')), 0) AS given,
-              coalesce((SELECT sum(qty) FROM empties WHERE account_id = a.id), 0) AS back
+              coalesce((SELECT sum(qty) FROM empties WHERE account_id = a.id), 0) + coalesce((SELECT sum(qty) FROM jar_returns WHERE account_id = a.id), 0) AS back
        FROM accounts a WHERE a.vendor_id = $1) t`, [vendorId]);
   return rows[0]!.n;
 }
@@ -133,14 +150,15 @@ export async function hisab(q: Queryable, account: Row, month: string, today: st
 
 /** Everything a vendor delivers on one date, one entry per house, plus one per extra order. */
 export async function dayList(q: Queryable, vendorId: number, date: string) {
-  const [accounts, skips, closed, orders, given, back] = await Promise.all([
-    q.query(`SELECT a.id, a.status, a.vendor_id, c.name, nullif(concat_ws(', ', c.address, c.pincode), '') AS address, c.phone, c.lat, c.lng FROM accounts a JOIN customers c ON c.id = a.customer_id
-             WHERE a.vendor_id = $1 ORDER BY a.id`, [vendorId]),
+  const [accounts, skips, closed, orders, given, back, extra] = await Promise.all([
+    q.query(`SELECT a.id, a.status, a.vendor_id, a.person_id AS "personId", p.name AS person, c.name, nullif(concat_ws(', ', c.address, c.pincode), '') AS address, c.phone, c.lat, c.lng FROM accounts a JOIN customers c ON c.id = a.customer_id
+             LEFT JOIN delivery_people p ON p.id = a.person_id WHERE a.vendor_id = $1 ORDER BY a.id`, [vendorId]),
     q.query('SELECT s.account_id FROM skips s JOIN accounts a ON a.id = s.account_id WHERE a.vendor_id = $1 AND s.date = $2', [vendorId, date]),
     q.query('SELECT 1 FROM holidays WHERE vendor_id = $1 AND date = $2', [vendorId, date]),
     q.query(`SELECT o.* FROM orders o JOIN accounts a ON a.id = o.account_id WHERE a.vendor_id = $1 AND o.date = $2 AND o.status <> 'cancelled' ORDER BY o.id`, [vendorId, date]),
-    q.query('SELECT d.* FROM deliveries d JOIN accounts a ON a.id = d.account_id WHERE a.vendor_id = $1 AND d.date = $2 AND d.order_id IS NULL', [vendorId, date]),
+    q.query('SELECT d.*, p.name AS by FROM deliveries d JOIN accounts a ON a.id = d.account_id LEFT JOIN delivery_people p ON p.id = d.marked_by WHERE a.vendor_id = $1 AND d.date = $2 AND d.order_id IS NULL', [vendorId, date]),
     q.query('SELECT e.account_id, e.order_id, e.qty FROM empties e JOIN accounts a ON a.id = e.account_id WHERE a.vendor_id = $1 AND e.date = $2', [vendorId, date]),
+    q.query('SELECT DISTINCT d.order_id, d.marked_by, p.name AS by FROM deliveries d JOIN accounts a ON a.id = d.account_id LEFT JOIN delivery_people p ON p.id = d.marked_by WHERE a.vendor_id = $1 AND d.date = $2 AND d.order_id IS NOT NULL', [vendorId, date]),
   ]);
   const plans = await plansOf(q, accounts.rows.map((a) => a.id));
   const price = await pricesOn(q, vendorId, date);
@@ -151,15 +169,21 @@ export async function dayList(q: Queryable, vendorId: number, date: string) {
   for (const { status: accountStatus, vendor_id: _, id, ...who } of accounts.rows) {
     const marked = done.get(id);
     if (marked) {
-      stops.push({ accountId: id, orderId: null, ...who, status: marked[0]!.status, items: marked.map(({ kind, qty, price }) => ({ kind, qty, price })) });
+      stops.push({ accountId: id, orderId: null, ...who, status: marked[0]!.status, by: marked[0]!.by, byId: marked[0]!.marked_by, items: marked.map(({ kind, qty, price }) => ({ kind, qty, price })) });
     } else if (accountStatus === 'active' && !holiday) {
       const items = (plans.get(id) ?? []).filter((p) => isPlanned(p, date) && price[p.kind]).map((p) => ({ kind: p.kind, qty: p.qty, price: price[p.kind]! }));
       if (items.length) stops.push({ accountId: id, orderId: null, ...who, status: skipped.has(id) ? 'skipped' : 'open', items });
     }
     for (const o of orders.rows.filter((o) => o.account_id === id)) {
-      stops.push({ accountId: id, orderId: o.id, ...who, status: o.status, items: o.items, immediate: o.immediate, dueBy: o.due_by, fee: o.fee });
+      const who2 = extra.rows.find((e) => e.order_id === o.id);
+      stops.push({ accountId: id, orderId: o.id, ...who, status: o.status, by: who2?.by ?? null, byId: who2?.marked_by ?? null, items: o.items, immediate: o.immediate, dueBy: o.due_by, fee: o.fee });
     }
   }
-  for (const s of stops) s.empties = back.rows.find((e) => e.account_id === s.accountId && e.order_id === s.orderId)?.qty ?? 0;
+  const old = await oldJars(q, stops.map((s) => s.accountId), date);
+  for (const s of stops) {
+    // Before Done this is the usual count, one empty jar back for each full one. After Done it is what was taken.
+    s.empties = s.status === 'open' ? Math.min(jarCount(s.items), old.get(s.accountId) ?? 0)
+      : back.rows.find((e) => e.account_id === s.accountId && e.order_id === s.orderId)?.qty ?? 0;
+  }
   return { date, holiday, stops };
 }

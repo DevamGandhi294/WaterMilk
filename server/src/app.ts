@@ -4,6 +4,7 @@ import Fastify from 'fastify';
 import { authRoutes } from './auth.ts';
 import { Refuse, type Pool } from './ctx.ts';
 import { customerRoutes } from './customer.ts';
+import { deliveryRoutes } from './delivery.ts';
 import type { Messenger } from './messenger.ts';
 import { vendorRoutes } from './vendor.ts';
 
@@ -40,5 +41,6 @@ export async function buildApp({ pool, messenger, now = () => new Date(), testOt
   authRoutes(ctx);
   customerRoutes(ctx);
   vendorRoutes(ctx);
+  deliveryRoutes(ctx);
   return app;
 }

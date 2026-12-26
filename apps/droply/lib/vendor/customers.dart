@@ -12,6 +12,9 @@ extension type Customer(Json j) {
   String get address => j['address'] as String? ?? '';
   String? get phone => j['phone'] as String?;
   int get balance => j['balance'] as int;
+  int? get personId => j['personId'] as int?;
+  String? get person => j['person'] as String?;
+  int get takenToday => j['takenToday'] as int? ?? 0;
   int get jars => j['jars'] as int;
   List<PlanLine> get plan => [for (final p in j['plan'] as List) PlanLine(p as Json)];
   Hisab get hisab => Hisab(j['hisab'] as Json);
@@ -89,6 +92,10 @@ class _CustomerPageState extends State<CustomerPage> {
               Expanded(child: ActionButton('Call', () async => call(c.phone!), look: Look.line, small: true, icon: Icons.call_outlined)),
               Expanded(child: ActionButton('Send hisab', () async => whatsApp(c.phone!, billText(widget.shop, c)), look: Look.line, small: true)),
             ]),
+          if (c.jars + c.takenToday > 0)
+            ActionButton('Take empty jars', () async {
+              if (await sheet<bool>(context, [EmptyJarsSheet(api: widget.api, customer: c)]) == true) await reload();
+            }, look: Look.soft),
           MonthPicker(month: h.month, last: widget.shop.date.substring(0, 7), onChanged: go),
           HisabCalendar(hisab: h, selected: selected, onTap: (d) => setState(() => selected = d.date)),
           if (day != null)
@@ -105,6 +112,34 @@ class _CustomerPageState extends State<CustomerPage> {
       },
     ),
   );
+}
+
+/// Empty jars taken back without a delivery.
+class EmptyJarsSheet extends StatefulWidget {
+  const EmptyJarsSheet({super.key, required this.api, required this.customer});
+  final Api api;
+  final Customer customer;
+
+  @override
+  State<EmptyJarsSheet> createState() => _EmptyJarsSheetState();
+}
+
+class _EmptyJarsSheetState extends State<EmptyJarsSheet> {
+  late int taken = widget.customer.takenToday;
+
+  @override
+  Widget build(BuildContext context) {
+    final all = widget.customer.jars + widget.customer.takenToday;
+    return Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, spacing: 14, children: [
+      Text('Empty jars from ${widget.customer.name}', style: heading(26)),
+      SplitRow(Text('Taken back today, without a delivery', style: body(17)), CountPicker(text: '$taken', what: 'empty jars', value: taken, max: all, width: 44, onChanged: (n) => setState(() => taken = n))),
+      SplitRow(Text('Left at their home', style: body(17)), SizedBox(width: 140, child: Text('${all - taken}', textAlign: TextAlign.center, style: heading(24)))),
+      ActionButton('Save', () async {
+        await widget.api.put('/v/customers/${widget.customer.id}/empties', {'qty': taken});
+        if (context.mounted) Navigator.pop(context, true);
+      }),
+    ]);
+  }
 }
 
 /// The month's hisab as a WhatsApp message.

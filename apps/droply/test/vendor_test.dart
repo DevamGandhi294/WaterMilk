@@ -31,7 +31,7 @@ void main() {
     expect(find.text('1 of 1'), findsOneWidget);
     await t.tap(find.text('Done'));
     await t.pumpAndSettle();
-    expect(sent, {'accountId': 7, 'orderId': null, 'date': '2026-12-25', 'status': 'delivered'});
+    expect(sent, {'accountId': 7, 'orderId': null, 'date': '2026-12-25', 'status': 'delivered', 'empties': 1});
     expect(find.text('Finished'), findsOneWidget);
     expect(find.textContaining('Empty jars back: 1'), findsOneWidget);
   });

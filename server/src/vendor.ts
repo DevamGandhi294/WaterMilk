@@ -1,11 +1,12 @@
 import { randomInt } from 'node:crypto';
 import { z } from 'zod';
-import { requireRole } from './auth.ts';
+import { Phone, requireRole } from './auth.ts';
 import { balances, currentPlan, dayList, firstOpenDate, hisab, jarsAtHome, jarsAtHomes, plansOf, prices, setPlan } from './accounts.ts';
 import { Refuse, idParam, parse, type Ctx, type Queryable } from './ctx.ts';
 import { DateIn, Month, PlanIn } from './customer.ts';
+import { MarkIn, markStop } from './mark.ts';
 import { tx, type Row } from './db.ts';
-import { addDays, amountOf, indiaTime, type Kind } from './rules.ts';
+import { addDays, indiaTime } from './rules.ts';
 
 const Text = (max: number) => z.string().trim().min(1).max(max);
 const Price = z.int().min(100).max(1_000_000).multipleOf(100);
@@ -98,31 +99,58 @@ export function vendorRoutes(ctx: Ctx) {
     });
 
     r.post('/mark', async (req) => {
-      const b = parse(z.object({
-        accountId: z.int(), orderId: z.int().nullable().default(null), date: DateIn,
-        status: z.enum(['delivered', 'missed', 'open']), empties: z.int().min(0).max(500).optional(),
-      }), req.body);
+      const b = parse(MarkIn, req.body);
       if (b.date > today() || b.date < addDays(today(), -7)) throw new Refuse(409, 'date_closed');
+      await tx(pool, (q) => markStop(q, req.userId, b, now()));
+      return { ok: true };
+    });
+
+    r.get('/people', async (req) => {
+      const { rows } = await pool.query(
+        `SELECT p.id, p.name, p.phone, (SELECT count(*) FROM accounts a WHERE a.person_id = p.id AND a.status = 'active') AS customers
+         FROM delivery_people p WHERE p.vendor_id = $1 AND p.removed_at IS NULL ORDER BY p.id`, [req.userId]);
+      const { stops } = await dayList(pool, req.userId, today());
+      return { people: rows.map((p): Row => ({ ...p, doneToday: stops.filter((s) => s.byId === p.id && s.status === 'delivered').length })) };
+    });
+
+    r.post('/people', async (req) => {
+      const b = parse(z.object({ name: Text(60), phone: Phone }), req.body);
+      const { rows } = await pool.query(
+        'INSERT INTO delivery_people (vendor_id, name, phone) VALUES ($1, $2, $3) ON CONFLICT (phone) DO NOTHING RETURNING id', [req.userId, b.name, b.phone]);
+      if (!rows[0]) throw new Refuse(409, 'person_taken');
+      return { id: rows[0].id };
+    });
+
+    // The name stays on old deliveries. The person is logged out at once, and their customers go back to "anyone".
+    r.delete('/people/:id', async (req) => {
       await tx(pool, async (q) => {
-        const a = await myAccount(q, b.accountId, req.userId);
-        await q.query('SELECT 1 FROM accounts WHERE id = $1 FOR UPDATE', [a.id]); // two taps at once must not mark twice
-        const stop = (await dayList(q, req.userId, b.date)).stops.find((s) => s.accountId === a.id && s.orderId === b.orderId);
-        if (!stop) throw new Refuse(404, 'not_found');
-        await q.query('DELETE FROM deliveries WHERE account_id = $1 AND order_id IS NOT DISTINCT FROM $2 AND date = $3', [a.id, b.orderId, b.date]);
-        await q.query('DELETE FROM empties WHERE account_id = $1 AND order_id IS NOT DISTINCT FROM $2 AND date = $3', [a.id, b.orderId, b.date]);
-        if (b.orderId) await q.query('UPDATE orders SET status = $2 WHERE id = $1', [b.orderId, b.status]);
-        if (b.status === 'open') return;
-        const add = (kind: string, qty: number, price: number, amount: number) => q.query(
-          'INSERT INTO deliveries (account_id, order_id, date, kind, qty, price, amount, status, marked_at) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)',
-          [a.id, b.orderId, b.date, kind, qty, price, b.status === 'delivered' ? amount : 0, b.status, now()]);
-        for (const i of stop.items as { kind: Kind; qty: number; price: number }[]) await add(i.kind, i.qty, i.price, amountOf(i.kind, i.qty, i.price));
-        if (stop.fee && b.status === 'delivered') await add('fee', 1, stop.fee, stop.fee);
-        if (b.status !== 'delivered') return;
-        // Usually one empty jar comes back for each full one, so the vendor only corrects the exceptions.
-        const jars = (stop.items as { kind: Kind; qty: number }[]).reduce((n, i) => n + (i.kind === 'milk' ? 0 : i.qty), 0);
-        const empties = b.empties ?? Math.min(jars, await jarsAtHome(q, a.id) - jars);
-        if (empties > 0) await q.query('INSERT INTO empties (account_id, order_id, date, qty) VALUES ($1, $2, $3, $4)', [a.id, b.orderId, b.date, empties]);
+        const { rowCount } = await q.query(
+          'UPDATE delivery_people SET phone = NULL, removed_at = $3 WHERE id = $1 AND vendor_id = $2 AND removed_at IS NULL', [idParam(req), req.userId, now()]);
+        if (!rowCount) throw new Refuse(404, 'not_found');
+        await q.query(`DELETE FROM sessions WHERE role = 'delivery' AND user_id = $1`, [idParam(req)]);
+        await q.query('UPDATE accounts SET person_id = NULL WHERE person_id = $1', [idParam(req)]);
       });
+      return { ok: true };
+    });
+
+    // Empty jars taken back today without a delivery. Sending again replaces today's count.
+    r.put('/customers/:id/empties', async (req) => {
+      const { qty } = parse(z.object({ qty: z.int().min(0).max(500) }), req.body);
+      await tx(pool, async (q) => {
+        const a = await myAccount(q, idParam(req), req.userId);
+        await q.query('SELECT 1 FROM accounts WHERE id = $1 FOR UPDATE', [a.id]);
+        await q.query('DELETE FROM jar_returns WHERE account_id = $1 AND date = $2', [a.id, today()]);
+        if (qty > await jarsAtHome(q, a.id)) throw new Refuse(409, 'too_many_jars');
+        if (qty) await q.query('INSERT INTO jar_returns (account_id, date, qty) VALUES ($1, $2, $3)', [a.id, today(), qty]);
+      });
+      return { ok: true };
+    });
+
+    r.put('/customers/:id/person', async (req) => {
+      const { personId } = parse(z.object({ personId: z.int().nullable() }), req.body);
+      const a = await myAccount(pool, idParam(req), req.userId);
+      if (personId !== null && !(await pool.query('SELECT 1 FROM delivery_people WHERE id = $1 AND vendor_id = $2 AND removed_at IS NULL', [personId, req.userId])).rowCount) throw new Refuse(404, 'not_found');
+      await pool.query('UPDATE accounts SET person_id = $2 WHERE id = $1', [a.id, personId]);
       return { ok: true };
     });
 
@@ -145,8 +173,9 @@ export function vendorRoutes(ctx: Ctx) {
 
     r.get('/customers', async (req) => {
       const { rows } = await pool.query(
-        `SELECT a.id, a.status, a.managed_by_vendor AS "noPhone", c.name, nullif(concat_ws(', ', c.address, c.pincode), '') AS address, c.phone, a.created_at AS "joinedAt"
-         FROM accounts a JOIN customers c ON c.id = a.customer_id WHERE a.vendor_id = $1 ORDER BY a.status, a.id DESC`, [req.userId]);
+        `SELECT a.id, a.status, a.managed_by_vendor AS "noPhone", c.name, nullif(concat_ws(', ', c.address, c.pincode), '') AS address, c.phone, a.created_at AS "joinedAt",
+           a.person_id AS "personId", p.name AS person
+         FROM accounts a JOIN customers c ON c.id = a.customer_id LEFT JOIN delivery_people p ON p.id = a.person_id WHERE a.vendor_id = $1 ORDER BY a.status, a.id DESC`, [req.userId]);
       const ids = rows.map((a) => a.id);
       const [plans, owed] = [await plansOf(pool, ids), await balances(pool, ids)];
       return { customers: rows.map((a: Row) => ({ ...a, balance: owed.get(a.id) ?? 0, plan: a.status === 'active' ? currentPlan(plans.get(a.id) ?? [], today()) : [] })) };
@@ -183,6 +212,7 @@ export function vendorRoutes(ctx: Ctx) {
         id: a.id, status: a.status, noPhone: a.managed_by_vendor, name: a.name, address: a.address, phone: a.phone, lat: a.lat, lng: a.lng,
         plan: a.status === 'active' ? currentPlan(plans, today()) : [], jars: await jarsAtHome(pool, a.id), balance: (await balances(pool, [a.id])).get(a.id),
         hisab: await hisab(pool, a, month, today()),
+        takenToday: (await pool.query('SELECT qty FROM jar_returns WHERE account_id = $1 AND date = $2', [a.id, today()])).rows[0]?.qty ?? 0,
       };
     });
 
@@ -234,6 +264,8 @@ export function vendorRoutes(ctx: Ctx) {
       await tx(pool, async (q) => {
         await q.query(`UPDATE orders SET status = 'cancelled' WHERE status = 'open' AND account_id IN (SELECT id FROM accounts WHERE vendor_id = $1)`, [req.userId]);
         await q.query(`UPDATE accounts SET status = 'stopped' WHERE vendor_id = $1`, [req.userId]);
+        await q.query(`DELETE FROM sessions WHERE role = 'delivery' AND user_id IN (SELECT id FROM delivery_people WHERE vendor_id = $1)`, [req.userId]);
+        await q.query('UPDATE delivery_people SET phone = NULL, removed_at = coalesce(removed_at, $2) WHERE vendor_id = $1', [req.userId, now()]);
         await q.query('DELETE FROM otps WHERE phone = (SELECT phone FROM vendors WHERE id = $1)', [req.userId]);
         // The shop name stays so customers can still read their old hisab.
         await q.query('UPDATE vendors SET phone = NULL, code = NULL, upi_id = NULL, address = NULL, lat = NULL, lng = NULL, paused = true, deleted_at = $2 WHERE id = $1', [req.userId, now()]);

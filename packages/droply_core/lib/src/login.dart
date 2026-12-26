@@ -5,6 +5,13 @@ import 'api.dart';
 import 'theme.dart';
 import 'widgets.dart';
 
+/// The 10-digit mobile number in typed text, or null when it is not one.
+String? mobile(String text) {
+  final p = text.replaceAll(RegExp(r'\D'), '');
+  final ten = p.length > 10 ? p.substring(p.length - 10) : p;
+  return RegExp(r'^[6-9]\d{9}$').hasMatch(ten) ? ten : null;
+}
+
 /// Mobile number, then the 6-digit code. Calls [onDone] when logged in.
 class PhoneLogin extends StatefulWidget {
   const PhoneLogin({super.key, required this.api, required this.onDone});
@@ -27,9 +34,8 @@ class _PhoneLoginState extends State<PhoneLogin> {
   }
 
   Future<void> send() async {
-    final p = phone.text.replaceAll(RegExp(r'\D'), '');
-    final ten = p.length > 10 ? p.substring(p.length - 10) : p;
-    if (!RegExp(r'^[6-9]\d{9}$').hasMatch(ten)) return say(context, 'Enter a 10-digit mobile number.');
+    final ten = mobile(phone.text);
+    if (ten == null) return say(context, 'Enter a 10-digit mobile number.');
     await widget.api.sendCode(ten);
     if (!mounted) return;
     phone.text = ten;

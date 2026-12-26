@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 
 import 'api.dart';
@@ -72,9 +74,12 @@ class _ActionButtonState extends State<ActionButton> {
 
 /// Loads something, with a retry when it fails and pull-down to refresh.
 class Loader<T> extends StatefulWidget {
-  const Loader({super.key, required this.load, required this.builder});
+  const Loader({super.key, required this.load, required this.builder, this.every});
   final Future<T> Function() load;
   final Widget Function(BuildContext context, T data, Future<void> Function() reload) builder;
+
+  /// Loads again by itself this often while the app is open.
+  final Duration? every;
 
   @override
   State<Loader<T>> createState() => LoaderState<T>();
@@ -83,23 +88,38 @@ class Loader<T> extends StatefulWidget {
 class LoaderState<T> extends State<Loader<T>> {
   T? data;
   ApiError? error;
+  Timer? timer;
+  int asked = 0;
 
   @override
   void initState() {
     super.initState();
     reload();
+    if (widget.every case final every?) {
+      timer = Timer.periodic(every, (_) {
+        if (WidgetsBinding.instance.lifecycleState != AppLifecycleState.paused) reload(quiet: true);
+      });
+    }
   }
 
-  Future<void> reload() async {
+  @override
+  void dispose() {
+    timer?.cancel();
+    super.dispose();
+  }
+
+  Future<void> reload({bool quiet = false}) async {
+    final mine = ++asked;
     try {
       final d = await widget.load();
-      if (!mounted) return;
+      if (!mounted || mine != asked) return; // a newer answer is on its way
       setState(() {
         data = d;
         error = null;
       });
     } on ApiError catch (e) {
-      if (!mounted) return;
+      if (!mounted || mine != asked) return;
+      if (quiet && data != null) return;
       if (data != null) say(context, e.text);
       setState(() => error = e);
     }

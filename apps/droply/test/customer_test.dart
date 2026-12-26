@@ -46,7 +46,7 @@ void main() {
       }
       return http.Response(jsonEncode(answer ?? {'ok': true}), 200, headers: {'content-type': 'application/json; charset=utf-8'});
     });
-    await t.pumpWidget(DroplyApp(customer: Api('customer', url: 'http://test', client: client), vendor: Api('vendor'), code: 'SHIV24'));
+    await t.pumpWidget(DroplyApp(customer: Api('customer', url: 'http://test', client: client), vendor: Api('vendor'), delivery: Api('delivery'), code: 'SHIV24'));
     await t.pumpAndSettle();
     expect(find.text('Shiv Water'), findsOneWidget);
     await t.tap(find.text('Yes, join'));

@@ -35,7 +35,7 @@ async function call(token: string | null, method: string, path: string, body?: o
   assert.equal(res.statusCode, want, `${method} ${path}: ${res.body}`);
   return res.json();
 }
-async function login(phone: string, role: 'vendor' | 'customer') {
+async function login(phone: string, role: 'vendor' | 'customer' | 'delivery') {
   await call(null, 'POST', '/auth/otp', { phone, role });
   return (await call(null, 'POST', '/auth/verify', { phone, role, code: codes.get(phone) })).token as string;
 }
@@ -193,6 +193,71 @@ test('need it tomorrow: yes and no, with and without a plan', async () => {
   await call(v, 'POST', '/v/holidays', { date: '2026-12-13', on: true });
   assert.equal((await tomorrow()).state, 'holiday');
   await call(c, 'POST', `/c/accounts/${id}/orders`, body(), 409);
+});
+
+test('jars: a second jar on the same day is not taken as an empty back, and empties can come back any time', async () => {
+  const { v, code } = await shop();
+  const { c, id } = await join(code);
+  await call(c, 'PUT', `/c/accounts/${id}/plan`, { items: [plan('jar_plain')] });
+  await call(c, 'POST', `/c/accounts/${id}/orders`, { key: randomUUID(), immediate: false, items: [{ kind: 'jar_plain', qty: 1 }] });
+  const stops = async () => (await call(v, 'GET', '/v/day')).stops as Row[];
+  const done = async (s: Row) => call(v, 'POST', '/v/mark', { accountId: id, orderId: s.orderId, date: '2026-12-10', status: 'delivered' });
+  for (const s of await stops()) await done(s);
+  const customer = async () => { const x = await call(v, 'GET', `/v/customers/${id}`); return [x.jars, x.takenToday]; };
+  assert.deepEqual(await customer(), [2, 0]);
+
+  at('2026-12-11T07:00');
+  assert.equal((await stops())[0]!.empties, 1); // the usual count, shown before Done
+  await call(v, 'PUT', `/v/customers/${id}/empties`, { qty: 3 }, 409);
+  await call(v, 'PUT', `/v/customers/${id}/empties`, { qty: 2 });
+  assert.deepEqual(await customer(), [0, 2]);
+  assert.equal((await stops())[0]!.empties, 0);
+  await call(v, 'PUT', `/v/customers/${id}/empties`, { qty: 1 }); // a wrong count put right
+  assert.deepEqual(await customer(), [1, 1]);
+  assert.equal((await call(v, 'GET', '/v/me')).jarsAtHomes, 1);
+});
+
+test('delivery people see only their houses, never money, and stop working when removed', async () => {
+  const { v, code } = await shop();
+  const one = await join(code), two = await join(code, '9000000003');
+  for (const x of [one, two]) await call(x.c, 'PUT', `/c/accounts/${x.id}/plan`, { items: [plan('jar_tap')] });
+  await call(null, 'POST', '/auth/otp', { phone: '9000000010', role: 'delivery' }, 404);
+  const { id: raju } = await call(v, 'POST', '/v/people', { name: 'Raju', phone: '9000000010' });
+  await call(v, 'POST', '/v/people', { name: 'Again', phone: '9000000010' }, 409);
+  const { id: amit } = await call(v, 'POST', '/v/people', { name: 'Amit', phone: '9000000011' });
+  const r = await login('9000000010', 'delivery'), a = await login('9000000011', 'delivery');
+  assert.deepEqual(await call(r, 'GET', '/d/me'), { name: 'Raju', shop: 'Shiv Suppliers', shopPhone: '9000000001' });
+  const houses = async (t: string) => (await call(t, 'GET', '/d/day')).stops.map((s: Row) => s.accountId);
+  assert.deepEqual(await houses(r), [one.id, two.id]);
+  await call(v, 'PUT', `/v/customers/${two.id}/person`, { personId: amit });
+  assert.deepEqual(await houses(r), [one.id]);
+  assert.deepEqual(await houses(a), [one.id, two.id]);
+  assert.doesNotMatch(JSON.stringify(await call(r, 'GET', '/d/day')), /price|fee|amount|balance/);
+
+  const mark = (accountId: number, date = '2026-12-10') => ({ accountId, orderId: null, date, status: 'delivered' });
+  await call(r, 'POST', '/d/mark', mark(two.id), 404);
+  await call(r, 'POST', '/d/mark', mark(one.id, '2026-12-09'), 409);
+  await call(r, 'POST', '/d/mark', mark(one.id));
+  const stop = (await call(v, 'GET', '/v/day')).stops[0];
+  assert.deepEqual([stop.status, stop.by], ['delivered', 'Raju']);
+  assert.equal((await call(one.c, 'GET', '/c/me')).accounts[0].balance, 4000);
+  assert.deepEqual((await call(v, 'GET', '/v/people')).people.map((p: Row) => [p.name, p.customers, p.doneToday]), [['Raju', 0, 1], ['Amit', 1, 0]]);
+  for (const path of ['/v/me', '/v/money', '/v/customers', '/c/me']) await call(r, 'GET', path, undefined, 401);
+
+  // Another shop can't touch them.
+  const other = await shop('9000000005', 'Other Water');
+  await call(other.v, 'DELETE', `/v/people/${raju}`, undefined, 404);
+  const far = await join(other.code, '9000000006');
+  await call(other.v, 'PUT', `/v/customers/${far.id}/person`, { personId: raju }, 404);
+  await call(r, 'POST', '/d/mark', mark(far.id), 404);
+
+  await call(v, 'DELETE', `/v/people/${raju}`);
+  await call(v, 'DELETE', `/v/people/${amit}`);
+  await call(r, 'GET', '/d/day', undefined, 401);
+  await call(null, 'POST', '/auth/otp', { phone: '9000000010', role: 'delivery' }, 404);
+  assert.equal((await call(v, 'GET', '/v/day')).stops[0].by, 'Raju');
+  assert.equal((await call(v, 'GET', '/v/customers')).customers.find((x: Row) => x.id === two.id).personId, null);
+  await call(v, 'POST', '/v/people', { name: 'Raju', phone: '9000000010' });
 });
 
 test('the vendor sees the PIN code with the address', async () => {

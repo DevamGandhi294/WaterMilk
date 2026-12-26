@@ -5,7 +5,7 @@ Daily water and milk delivery: the vendor taps Done at each house, and the custo
 | Folder | What it is |
 | --- | --- |
 | `server` | API and database (Node.js 22, PostgreSQL) |
-| `apps/droply` | The app for customers and vendors: website, and later Android (Flutter) |
+| `apps/droply` | The app for customers, vendors and delivery people: website, and later Android (Flutter) |
 | `packages/droply_core` | Code that customer and vendor pages share |
 
 ## Put it on the server

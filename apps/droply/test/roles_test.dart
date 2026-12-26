@@ -6,7 +6,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 void main() {
   testWidgets('the app asks who you are, and Back returns to the question', (t) async {
     SharedPreferences.setMockInitialValues({});
-    await t.pumpWidget(DroplyApp(customer: Api('customer'), vendor: Api('vendor')));
+    await t.pumpWidget(DroplyApp(customer: Api('customer'), vendor: Api('vendor'), delivery: Api('delivery')));
     await t.pumpAndSettle();
     await t.tap(find.text('Vendor'));
     await t.pumpAndSettle();
@@ -23,7 +23,7 @@ void main() {
     SharedPreferences.setMockInitialValues({'token_customer': 't'});
     final customer = Api('customer');
     await customer.load();
-    await t.pumpWidget(DroplyApp(customer: customer, vendor: Api('vendor')));
+    await t.pumpWidget(DroplyApp(customer: customer, vendor: Api('vendor'), delivery: Api('delivery')));
     await t.pump();
     expect(find.text('Who are you?'), findsNothing);
     await t.pumpAndSettle();

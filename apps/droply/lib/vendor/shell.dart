@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:droply_core/droply_core.dart';
 
+import '../top_bar.dart';
 import 'customers.dart';
 import 'money.dart';
 import 'more.dart';
@@ -66,24 +67,15 @@ class _VendorShellState extends State<VendorShell> with WidgetsBindingObserver {
   Widget build(BuildContext context) => Scaffold(
     backgroundColor: page,
     body: Column(children: [
-      Container(
-        color: blue,
-        child: SafeArea(
-          bottom: false,
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(16, 8, 8, 8),
-            child: Row(children: [
-              const DroplyLogo(size: 38), const SizedBox(width: 12),
-              Expanded(child: Text(widget.shop.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: heading(23, Colors.white))),
-              IconButton(tooltip: 'Add customers with QR code', color: Colors.white, iconSize: 28, icon: const Icon(Icons.qr_code_2), onPressed: () => open(context, QrPage(shop: widget.shop))),
-              IconButton(tooltip: 'My shop', color: Colors.white, iconSize: 28, icon: const Icon(Icons.menu), onPressed: () async {
-                await open(context, MenuPage(api: widget.api));
-                if (mounted) await widget.onShopChanged();
-              }),
-            ]),
-          ),
-        ),
-      ),
+      TopBar(widget.shop.name, actions: [
+        IconButton(tooltip: 'Add customers with QR code', color: Colors.white, iconSize: 28, icon: const Icon(Icons.qr_code_2), onPressed: () => open(context, QrPage(shop: widget.shop))),
+        IconButton(tooltip: 'My shop', color: Colors.white, iconSize: 28, icon: const Icon(Icons.menu), onPressed: () async {
+          await open(context, MenuPage(api: widget.api));
+          if (!mounted) return;
+          setState(() => refresh++);
+          await widget.onShopChanged();
+        }),
+      ]),
       Expanded(
       child: switch (tab) {
         0 => TodayTab(key: ValueKey('today$refresh'), api: widget.api, onShare: () => open(context, QrPage(shop: widget.shop))),

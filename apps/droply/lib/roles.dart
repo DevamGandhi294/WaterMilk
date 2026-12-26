@@ -1,6 +1,6 @@
 import 'package:droply_core/droply_core.dart';
 
-/// Lets any page open the app as customer or as vendor.
+/// Lets any page open the app as customer, vendor or delivery person.
 class Roles extends InheritedWidget {
   const Roles({super.key, required this.open, required super.child});
   final Future<void> Function(String role) open;
@@ -39,6 +39,7 @@ class ChoosePage extends StatelessWidget {
           Text('Who are you?', style: heading(28)),
           choice('customer', const ProductPicture('jar_tap', size: 92), 'Customer', 'I buy water or milk'),
           choice('vendor', const Icon(Icons.storefront, color: blue, size: 64), 'Vendor', 'I sell water or milk'),
+          choice('delivery', const Icon(Icons.delivery_dining, color: blue, size: 64), 'Delivery person', 'I deliver for a vendor'),
         ]),
       ),
     );

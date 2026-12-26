@@ -4,13 +4,15 @@ import { z } from 'zod';
 import { Refuse, parse, type Ctx } from './ctx.ts';
 
 const hash = (s: string) => createHash('sha256').update(s).digest('hex');
-const Role = z.enum(['vendor', 'customer']);
-const Phone = z.string().regex(/^[6-9]\d{9}$/, 'must be a 10-digit Indian mobile number');
+const Role = z.enum(['vendor', 'customer', 'delivery']);
+export const Phone = z.string().regex(/^[6-9]\d{9}$/, 'must be a 10-digit Indian mobile number');
 export type RoleName = z.infer<typeof Role>;
 
 export function authRoutes({ app, pool, now, messenger, testOtp }: Ctx) {
   app.post('/auth/otp', async (req) => {
     const { phone, role } = parse(z.object({ phone: Phone, role: Role }), req.body);
+    // Only a vendor can add delivery people, so an unknown number gets a clear answer instead of a code.
+    if (role === 'delivery' && !(await pool.query('SELECT 1 FROM delivery_people WHERE phone = $1', [phone])).rowCount) throw new Refuse(404, 'not_added');
     const hourAgo = new Date(now().getTime() - 3_600_000);
     const { rows } = await pool.query('SELECT count(*) AS n FROM otps WHERE phone = $1 AND created_at > $2', [phone, hourAgo]);
     if (rows[0]!.n >= 5) throw new Refuse(429, 'too_many_codes');
@@ -35,13 +37,15 @@ export function authRoutes({ app, pool, now, messenger, testOtp }: Ctx) {
     await pool.query('UPDATE otps SET expires_at = $3 WHERE phone = $1 AND role = $2 AND expires_at > $3', [phone, role, now()]);
 
     const table = role === 'vendor' ? 'vendors' : 'customers';
-    const user = await pool.query(
-      `INSERT INTO ${table} (phone) VALUES ($1) ON CONFLICT (phone) DO UPDATE SET phone = excluded.phone RETURNING id, name`, [phone]);
+    const user = role === 'delivery'
+      ? await pool.query('SELECT id, name FROM delivery_people WHERE phone = $1', [phone])
+      : await pool.query(`INSERT INTO ${table} (phone) VALUES ($1) ON CONFLICT (phone) DO UPDATE SET phone = excluded.phone RETURNING id, name`, [phone]);
+    if (!user.rows[0]) throw new Refuse(404, 'not_added');
     const token = randomBytes(32).toString('base64url');
     await pool.query('INSERT INTO sessions (token_hash, role, user_id, expires_at) VALUES ($1, $2, $3, $4)', [
-      hash(token), role, user.rows[0]!.id, new Date(now().getTime() + 365 * 86_400_000),
+      hash(token), role, user.rows[0].id, new Date(now().getTime() + 365 * 86_400_000),
     ]);
-    return { token, isNew: !user.rows[0]!.name };
+    return { token, isNew: !user.rows[0].name };
   });
 
   app.post('/auth/logout', async (req) => {

@@ -5,6 +5,9 @@ const webUrl = String.fromEnvironment('WEB_URL', defaultValue: 'https://droply.e
 
 String joinLink(String code) => '$webUrl/?v=$code';
 
+/// Opens the login for delivery people.
+const deliveryLink = '$webUrl/?deliver=1';
+
 /// The vendor code inside a scanned QR code, a link, or typed text.
 String? vendorCode(String text) {
   final t = text.trim();
